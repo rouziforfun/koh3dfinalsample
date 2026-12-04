@@ -387,6 +387,7 @@ tr.p-done:hover td{background:var(--blue-bg)}
   <!-- Season switcher -->
   <div class="season-switcher">
     <div class="season-tabs-wrap" id="season-tabs"></div>
+    <select id="archived-season-sel" style="display:none;font-size:12px;padding:4px 8px;border:.5px solid var(--border2);border-radius:16px;background:var(--surface2);color:var(--text2);outline:none;cursor:pointer" onchange="onArchivedSelChange(this)"></select>
     <button class="btn-add-season" onclick="showAddSeasonForm()">＋ 新增季別</button>
   </div>
 
@@ -764,6 +765,57 @@ const FA26_PLAN=[
 {base:"WX6FA216",bt:["REG"],btCount:1},
 ];
 
+const SP27_PLAN=[
+  {base:'WT23A502',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Sandy/Amy'},
+  {base:'WT41A506',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Michelle'},
+  {base:'WT24A501',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Michelle'},
+  {base:'WT24A400',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Sandy/Amy'},
+  {base:'WT24A301',bt:['REG','PLUS'],btCount:2,sp:'Finn/Monica'},
+  {base:'WT31A302',bt:['REG','PLUS'],btCount:2,sp:'Finn/Monica'},
+  {base:'WT23A501',bt:['REG','PLUS'],btCount:2,sp:'Sandy/Amy'},
+  {base:'WT6SA312',bt:[],btCount:0,sp:'Finn/Rosa'},
+  {base:'MX5FJ425',bt:['REG','B&T'],btCount:2,sp:'Cathy'},
+  {base:'MX43A401',bt:['REG','PLUS'],btCount:2,sp:'Anita'},
+  {base:'MX51A206',bt:['REG','PLUS'],btCount:2,sp:'Anita'},
+  {base:'MX6FJ410',bt:['REG','PLUS'],btCount:2,sp:'Anita'},
+  {base:'MX6FJ411',bt:['REG'],btCount:1,sp:'Anita'},
+  {base:'MX43A409',bt:['REG'],btCount:1,sp:'Anita'},
+  {base:'MX6FJ404',bt:['REG'],btCount:1,sp:'Cathy'},
+  {base:'MX43A413',bt:['REG','PLUS'],btCount:2,sp:'Anita'},
+  {base:'MX7SX307',bt:['REG'],btCount:1,sp:'Anita'},
+  {base:'MX7SJ300',bt:['REG'],btCount:1,sp:'Anita'},
+  {base:'MX6SK016',bt:['REG'],btCount:1,sp:'Cathy'},
+  {base:'MX6HK000',bt:['REG'],btCount:1,sp:'Anita'},
+  {base:'MX6HK001',bt:['REG','B&T'],btCount:2,sp:'Michelle'},
+  {base:'MX6SK009',bt:['REG','B&T'],btCount:2,sp:'Amy'},
+  {base:'MX6SK104',bt:['REG'],btCount:1,sp:'Michelle'},
+  {base:'MX6SJ303',bt:['REG'],btCount:1,sp:'Michelle'},
+  {base:'MX7SK014',bt:['REG'],btCount:1,sp:'Michelle'},
+  {base:'WX6SA505',bt:['REG','PETITE'],btCount:2,sp:'Cathy'},
+  {base:'WX7SA402',bt:['REG'],btCount:1,sp:'Kara'},
+  {base:'WX7SA525',bt:['REG'],btCount:1,sp:'Kara'},
+  {base:'WX7SA206',bt:['REG'],btCount:1,sp:'Amy'},
+  {base:'WX6UA100',bt:['REG','PETITE','PLUS'],btCount:3,sp:'Cathy'},
+  {base:'WX5FA512',bt:['REG','PLUS'],btCount:2,sp:'Monica'},
+  {base:'WX7SA124',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Finn/Rosa'},
+  {base:'WX7SA312',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Finn/Rosa'},
+  {base:'WX7SA510',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Finn/Rosa'},
+  {base:'WX7SA200',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Finn/Rosa'},
+  {base:'WX6HV302',bt:['REG'],btCount:1,sp:'Monica'},
+  {base:'WX6HV506',bt:[],btCount:0,sp:'Monica'},
+  {base:'MS6SK325',bt:['REG','B&T'],btCount:2,sp:'Michelle'},
+  {base:'MS7SK107',bt:['REG'],btCount:1,sp:'Amy'},
+  {base:'MS7SK108',bt:['REG'],btCount:1,sp:'Amy'},
+  {base:'MS7SK106',bt:['REG'],btCount:1,sp:'Angel'},
+  {base:'MA7SK305',bt:['REG'],btCount:1,sp:'Angel'},
+  {base:'JG6HA030',bt:['REG','PLUS'],btCount:2,sp:'Kara'},
+  {base:'ZC7SP018',bt:['REG','PETITE','PLUS'],btCount:3,sp:'Kara'},
+  {base:'ZC7SP017',bt:['REG','PETITE','PLUS'],btCount:3,sp:'Kara'},
+  {base:'ZC7SR000',bt:[],btCount:0,sp:'Kara'},
+  {base:'ZC7SG000',bt:[],btCount:0,sp:''},
+  {base:'ET33A401',bt:['REG'],btCount:1,sp:'AMY'},
+];
+
 // ══ 多季管理 ═════════════════════════════════════════════
 const STORAGE_KEY='3d_seasons_v2';
 let allSeasons={};     // {seasonKey: {name, totalBT, styles:[{base,bt,btCount}], progress:{base:{ordered,done,note}}}}
@@ -779,8 +831,19 @@ function loadAllSeasons(){
   if(!allSeasons['FA26']){
     allSeasons['FA26']={name:'FA26',totalBT:115,styles:FA26_PLAN,progress:{}};
   } else {
-    allSeasons['FA26'].styles=FA26_PLAN; // always use latest FA26 plan
+    allSeasons['FA26'].styles=FA26_PLAN;
     allSeasons['FA26'].totalBT=115;
+  }
+  // Ensure SP27 always exists (pre-loaded with Follower info)
+  if(!allSeasons['SP27']){
+    allSeasons['SP27']={name:'SP27',totalBT:80,styles:SP27_PLAN,progress:{}};
+  } else {
+    // Merge SP27_PLAN to update bt/sp while preserving any manual edits to sp
+    allSeasons['SP27'].styles=SP27_PLAN.map(plan=>{
+      const existing=allSeasons['SP27'].styles?.find(e=>e.base===plan.base)||{};
+      return{...plan, sp: existing.sp??plan.sp};
+    });
+    allSeasons['SP27'].totalBT=80;
   }
   // ── Migration：重新解析舊版 bt 陣列（如 ["REG & PLUS"] → ["REG","PLUS"]）
   Object.values(allSeasons).forEach(season=>{
@@ -833,17 +896,60 @@ function updateHistBadge(){
 function renderSeasonTabs(){
   const wrap=document.getElementById('season-tabs');
   const keys=Object.keys(allSeasons);
-  wrap.innerHTML=keys.map(k=>{
+  // Only show non-archived seasons in the tab bar
+  const activeKeys=keys.filter(k=>!allSeasons[k].archived);
+  wrap.innerHTML=activeKeys.map(k=>{
     const s=allSeasons[k];
     const totalStyles=s.styles.length;
     const doneStyles=s.styles.filter(st=>s.progress[st.base]?.done).length;
     const isComplete=doneStyles===totalStyles&&totalStyles>0;
     const isActive=k===currentSeasonKey;
     return`<span class="season-pill${isActive?' active':''}${isComplete&&!isActive?' archived':''}" onclick="switchSeason('${k}')">
-      ${isComplete?' ':''}<strong>${k}</strong>&nbsp;<span style="opacity:.7;font-size:11px">${doneStyles}/${totalStyles}</span>
-      <span class="del-x" onclick="event.stopPropagation();deleteSeason('${k}')" title="刪除此季別">&#215;</span>
+      ${isComplete?'✓ ':''}<strong>${k}</strong>&nbsp;<span style="opacity:.7;font-size:11px">${doneStyles}/${totalStyles}</span>
+      <span class="del-x" onclick="event.stopPropagation();archiveSeason('${k}')" title="歸檔此季（隱藏進度追蹤）" style="font-size:11px">⤓</span>
+      <span class="del-x" onclick="event.stopPropagation();deleteSeason('${k}')" title="永久刪除此季別">&#215;</span>
     </span>`;
   }).join('');
+  // Archived seasons dropdown
+  const archivedKeys=keys.filter(k=>allSeasons[k].archived);
+  const sel=document.getElementById('archived-season-sel');
+  if(sel){
+    sel.style.display=archivedKeys.length?'':'none';
+    sel.innerHTML='<option value="">📦 歸檔季別…</option>'+archivedKeys.map(k=>`<option value="${k}">${k}</option>`).join('');
+    sel.value=archivedKeys.includes(currentSeasonKey)?currentSeasonKey:'';
+  }
+}
+
+function archiveSeason(key){
+  if(!confirm(`將「${key}」歸檔？\n\n資料會保留，可從「歸檔季別」下拉選單查閱，不會影響歷史紀錄。`)) return;
+  allSeasons[key].archived=true;
+  // Switch away if currently viewing this season
+  if(currentSeasonKey===key){
+    const active=Object.keys(allSeasons).filter(k=>!allSeasons[k].archived);
+    currentSeasonKey=active[active.length-1]||'';
+  }
+  saveAllSeasons();
+  renderSeasonTabs();
+  renderSeasonContent();
+  showToast(`${key} 已歸檔`,'teal-t');
+}
+
+function unarchiveSeason(key){
+  if(!allSeasons[key]) return;
+  allSeasons[key].archived=false;
+  saveAllSeasons();
+  currentSeasonKey=key;
+  renderSeasonTabs();
+  renderSeasonContent();
+  showToast(`${key} 已取消歸檔`,'teal-t');
+}
+
+function onArchivedSelChange(sel){
+  const key=sel.value;
+  if(!key) return;
+  currentSeasonKey=key;
+  renderSeasonTabs();
+  renderSeasonContent();
 }
 
 function deleteSeason(key){
@@ -888,7 +994,8 @@ function renderSeasonContent(){
 
   const content=document.getElementById('season-content');
   content.innerHTML=`
-    ${isComplete?`<div class="archived-banner" style="font-size:12px;padding:.5rem .85rem;margin-bottom:.85rem"> <strong>${currentSeasonKey}</strong> 全部完成 · ${doneBT} 個 Body Type 已入歷史</div>`:''}
+    ${season.archived?`<div style="font-size:12px;padding:.5rem .85rem;margin-bottom:.85rem;background:#fff8e1;border:.5px solid #ffcc80;border-radius:8px;color:#e65100;display:flex;align-items:center;gap:10px">📦 <strong>${currentSeasonKey}</strong> 已歸檔（唯讀參考）<button class="btn-sm" style="margin-left:auto;font-size:11px" onclick="unarchiveSeason('${currentSeasonKey}')">↩ 取消歸檔</button></div>`:''}
+    ${isComplete&&!season.archived?`<div class="archived-banner" style="font-size:12px;padding:.5rem .85rem;margin-bottom:.85rem"> <strong>${currentSeasonKey}</strong> 全部完成 · ${doneBT} 個 Body Type 已入歷史</div>`:''}
         <div class="p-stats">
       <div class="p-stat"><div class="pval"><span style="color:var(--blue)">${doneSt.length}</span> <span style="font-size:15px;color:var(--text2)">/ ${totalStyles} 款</span></div><div class="plbl">已完成</div></div>
       <div class="p-stat"><div class="pval"><span style="color:var(--blue-dark)">${ordSt.length+doneSt.length}</span> <span style="font-size:15px;color:var(--text2)">/ ${totalStyles} 款</span></div><div class="plbl">已進單</div></div>
@@ -1469,7 +1576,8 @@ const GH_OWNER='rouziforfun', GH_REPO='koh3dfinalsample', GH_FILE='koh3d-data.js
 const GH_RAW=`https://raw.githubusercontent.com/${GH_OWNER}/${GH_REPO}/main/${GH_FILE}`;
 const GH_API=`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${GH_FILE}`;
 const GH_PAT_KEY='koh3d_gh_pat';
-let ghPAT=localStorage.getItem(GH_PAT_KEY)||'';
+const GH_SHARED_PAT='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';
+let ghPAT=localStorage.getItem(GH_PAT_KEY)||GH_SHARED_PAT;
 let ghSyncTimer=null, ghSyncing=false;
 
 (async function initApp(){
@@ -1660,7 +1768,7 @@ function startEditHist(base){
   row.innerHTML=`
     <td><input id="hedit-base-${base}" value="${base}" style="width:120px;padding:.3rem .5rem;border:1px solid var(--blue);border-radius:6px;font-size:12.5px;background:var(--bg);color:var(--text)"></td>
     <td><input id="hedit-s-${base}" value="${rec.s.join(', ')}" style="width:100%;padding:.3rem .5rem;border:1px solid var(--blue);border-radius:6px;font-size:12.5px;background:var(--bg);color:var(--text)"></td>
-    <td><input id="hedit-bt-${base}" value="${rec.bt.join(', ')}" style="width:100%;padding:.3rem .5rem;border:1px solid var(--blue);border-radius:6px;font-size:12.5px;background:var(--bg);color:var(--text)"></td>
+    <td><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:4px 0">${['REG','PLUS','PETITE','B&T'].map(t=>`<label style="font-size:12px;display:flex;align-items:center;gap:3px;cursor:pointer"><input type="checkbox" id="hedit-bt-${base}-${t.replace('&','_')}" ${rec.bt.map(b=>b.toUpperCase()).includes(t.toUpperCase())?'checked':''}><span class="bt-tag" style="font-size:11px">${t}</span></label>`).join('')}</div></td>
     <td style="text-align:center;white-space:nowrap">
       <button class="btn-sm" style="font-size:11px;padding:3px 10px;background:var(--blue);color:#fff;border-color:var(--blue)" onclick="saveEditHist('${base}')">儲存</button>
       <button class="btn-sm" style="font-size:11px;padding:3px 10px" onclick="renderHistTab()">取消</button>
@@ -1669,7 +1777,8 @@ function startEditHist(base){
 function saveEditHist(oldBase){
   const newBase=(document.getElementById('hedit-base-'+oldBase)?.value||'').trim().toUpperCase();
   const seasons=(document.getElementById('hedit-s-'+oldBase)?.value||'').split(',').map(s=>s.trim()).filter(Boolean);
-  const bts=(document.getElementById('hedit-bt-'+oldBase)?.value||'').split(',').map(s=>s.trim().toUpperCase()).filter(Boolean);
+  const BT_OPTS=['REG','PLUS','PETITE','B&T'];
+  const bts=BT_OPTS.filter(t=>document.getElementById('hedit-bt-'+oldBase+'-'+t.replace('&','_'))?.checked);
   if(!newBase){alert('款號不能空白');return;}
   if(newBase!==oldBase) histOverrides[oldBase]={_del:true};
   histOverrides[newBase]={s:seasons,bt:bts,_del:false};
