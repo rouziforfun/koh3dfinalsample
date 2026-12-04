@@ -355,7 +355,7 @@ tr.p-done:hover td{background:var(--blue-bg)}
           <input type="number" id="modal-total-bt" placeholder="業務表格全部款式 Body Type 加總" style="flex:1;font-size:13px;padding:6px 10px;border:.5px solid var(--border2);border-radius:6px;background:var(--surface2);color:var(--text);outline:none">
         </div>
         <div style="display:flex;gap:8px">
-          <button onclick="confirmCreateSeason()" style="flex:1;padding:.6rem;font-size:13px;font-weight:600;border-radius:8px;border:none;background:var(--blue);color:#fff;cursor:pointer"> 建立並切換到進度頁</button>
+          <button id="modal-confirm-btn" onclick="confirmCreateSeason()" style="flex:1;padding:.6rem;font-size:13px;font-weight:600;border-radius:8px;border:none;background:var(--blue);color:#fff;cursor:pointer"> 建立並切換到進度頁</button>
           <button onclick="hideCreateSeasonModal()" style="padding:.6rem 1rem;font-size:13px;border-radius:8px;border:.5px solid var(--border2);background:var(--surface);color:var(--text);cursor:pointer">取消</button>
         </div>
       </div>
@@ -608,7 +608,13 @@ function saveCompSession(){
   // Store only essential data (not re-derivable history info)
   compSessions[name] = {
     name,
-    rawStyles: results.map(r => ({raw:r.raw, base:r.base, season:r.season, btCount:r.btCount, btTypes:r.btTypes, btTypesKnown:r.btTypesKnown})),
+    rawStyles: results.map(r => {
+      // 存入前先拆分，確保 "REG & PLUS" → ["REG","PLUS"]
+      const btTypes=(r.btTypes||[]).flatMap(t=>parseBTTypes(t)).filter(Boolean);
+      const btTypesKnown=btTypes.length>0;
+      const btCount=btTypesKnown?btTypes.length:r.btCount;
+      return {raw:r.raw,base:r.base,season:r.season,btCount,btTypes,btTypesKnown};
+    }),
     selectedStyles: [...selectedStyles],
     selectedBTs: Object.fromEntries(Object.entries(selectedBTs).map(([k,v])=>[k,[...v]])),
     totalBT,
@@ -627,20 +633,25 @@ function switchCompSession(name){
   if(!s) return;
   // Restore results (re-compute history matching from current historyMap)
   results = s.rawStyles.map(r => {
+    // 重新 parse，修復舊 session 裡 "REG & PLUS" 沒有拆開的問題
+    const btTypes = (r.btTypes||[]).flatMap(t=>parseBTTypes(t)).filter(Boolean);
+    const btTypesKnown = btTypes.length > 0;
+    const btCount = btTypesKnown ? btTypes.length : (r.btCount || 1);
     const hist = historyMap[r.base];
     const isDup = !!hist;
     const histBT = hist ? hist.bt : [];
     const histSeasons = hist ? hist.s : [];
-    const coveredTypes = r.btTypesKnown ? r.btTypes.filter(b => histBT.some(h=>btMatch(b,h))) : [];
-    const newTypes = r.btTypesKnown ? r.btTypes.filter(b => !histBT.some(h=>btMatch(b,h))) : [];
-    return {...r, isDup, histBT, histSeasons, coveredTypes, newTypes};
+    const coveredTypes = btTypesKnown ? btTypes.filter(b => histBT.some(h=>btMatch(b,h))) : [];
+    const newTypes = btTypesKnown ? btTypes.filter(b => !histBT.some(h=>btMatch(b,h))) : [];
+    return {...r, btTypes, btTypesKnown, btCount, isDup, histBT, histSeasons, coveredTypes, newTypes};
   });
   // Restore selections
   selectedStyles.clear();
   s.selectedStyles.forEach(x => selectedStyles.add(x));
   Object.keys(selectedBTs).forEach(k => delete selectedBTs[k]);
   Object.entries(s.selectedBTs).forEach(([k,v]) => selectedBTs[k] = new Set(v));
-  totalBT = s.totalBT;
+  // 重新以修正後的 btCount 加總（舊 session 可能低估了拆開後的數量）
+  totalBT = results.reduce((s,r)=>s+r.btCount,0);
   coveredBT = results.reduce((sum,r) => sum + r.coveredTypes.length, 0);
   currentCompSeason = name;
   // Update UI
@@ -654,7 +665,7 @@ function switchCompSession(name){
   document.getElementById('fname-season').textContent = '';
   document.getElementById('btn-compare').disabled = true;
   if(s.targetPct) document.getElementById('target-pct').value = s.targetPct;
-  updateCalc(); setFilter('all'); renderCompTabs();
+  updateCalc(); setFilter('all'); renderCompTabs(); updateSelBar();
 }
 
 function startNewComp(){
@@ -765,57 +776,6 @@ const FA26_PLAN=[
 {base:"WX6FA216",bt:["REG"],btCount:1},
 ];
 
-const SP27_PLAN=[
-  {base:'WT23A502',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Sandy/Amy'},
-  {base:'WT41A506',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Michelle'},
-  {base:'WT24A501',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Michelle'},
-  {base:'WT24A400',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Sandy/Amy'},
-  {base:'WT24A301',bt:['REG','PLUS'],btCount:2,sp:'Finn/Monica'},
-  {base:'WT31A302',bt:['REG','PLUS'],btCount:2,sp:'Finn/Monica'},
-  {base:'WT23A501',bt:['REG','PLUS'],btCount:2,sp:'Sandy/Amy'},
-  {base:'WT6SA312',bt:[],btCount:0,sp:'Finn/Rosa'},
-  {base:'MX5FJ425',bt:['REG','B&T'],btCount:2,sp:'Cathy'},
-  {base:'MX43A401',bt:['REG','PLUS'],btCount:2,sp:'Anita'},
-  {base:'MX51A206',bt:['REG','PLUS'],btCount:2,sp:'Anita'},
-  {base:'MX6FJ410',bt:['REG','PLUS'],btCount:2,sp:'Anita'},
-  {base:'MX6FJ411',bt:['REG'],btCount:1,sp:'Anita'},
-  {base:'MX43A409',bt:['REG'],btCount:1,sp:'Anita'},
-  {base:'MX6FJ404',bt:['REG'],btCount:1,sp:'Cathy'},
-  {base:'MX43A413',bt:['REG','PLUS'],btCount:2,sp:'Anita'},
-  {base:'MX7SX307',bt:['REG'],btCount:1,sp:'Anita'},
-  {base:'MX7SJ300',bt:['REG'],btCount:1,sp:'Anita'},
-  {base:'MX6SK016',bt:['REG'],btCount:1,sp:'Cathy'},
-  {base:'MX6HK000',bt:['REG'],btCount:1,sp:'Anita'},
-  {base:'MX6HK001',bt:['REG','B&T'],btCount:2,sp:'Michelle'},
-  {base:'MX6SK009',bt:['REG','B&T'],btCount:2,sp:'Amy'},
-  {base:'MX6SK104',bt:['REG'],btCount:1,sp:'Michelle'},
-  {base:'MX6SJ303',bt:['REG'],btCount:1,sp:'Michelle'},
-  {base:'MX7SK014',bt:['REG'],btCount:1,sp:'Michelle'},
-  {base:'WX6SA505',bt:['REG','PETITE'],btCount:2,sp:'Cathy'},
-  {base:'WX7SA402',bt:['REG'],btCount:1,sp:'Kara'},
-  {base:'WX7SA525',bt:['REG'],btCount:1,sp:'Kara'},
-  {base:'WX7SA206',bt:['REG'],btCount:1,sp:'Amy'},
-  {base:'WX6UA100',bt:['REG','PETITE','PLUS'],btCount:3,sp:'Cathy'},
-  {base:'WX5FA512',bt:['REG','PLUS'],btCount:2,sp:'Monica'},
-  {base:'WX7SA124',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Finn/Rosa'},
-  {base:'WX7SA312',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Finn/Rosa'},
-  {base:'WX7SA510',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Finn/Rosa'},
-  {base:'WX7SA200',bt:['REG','PLUS','PETITE'],btCount:3,sp:'Finn/Rosa'},
-  {base:'WX6HV302',bt:['REG'],btCount:1,sp:'Monica'},
-  {base:'WX6HV506',bt:[],btCount:0,sp:'Monica'},
-  {base:'MS6SK325',bt:['REG','B&T'],btCount:2,sp:'Michelle'},
-  {base:'MS7SK107',bt:['REG'],btCount:1,sp:'Amy'},
-  {base:'MS7SK108',bt:['REG'],btCount:1,sp:'Amy'},
-  {base:'MS7SK106',bt:['REG'],btCount:1,sp:'Angel'},
-  {base:'MA7SK305',bt:['REG'],btCount:1,sp:'Angel'},
-  {base:'JG6HA030',bt:['REG','PLUS'],btCount:2,sp:'Kara'},
-  {base:'ZC7SP018',bt:['REG','PETITE','PLUS'],btCount:3,sp:'Kara'},
-  {base:'ZC7SP017',bt:['REG','PETITE','PLUS'],btCount:3,sp:'Kara'},
-  {base:'ZC7SR000',bt:[],btCount:0,sp:'Kara'},
-  {base:'ZC7SG000',bt:[],btCount:0,sp:''},
-  {base:'ET33A401',bt:['REG'],btCount:1,sp:'AMY'},
-];
-
 // ══ 多季管理 ═════════════════════════════════════════════
 const STORAGE_KEY='3d_seasons_v2';
 let allSeasons={};     // {seasonKey: {name, totalBT, styles:[{base,bt,btCount}], progress:{base:{ordered,done,note}}}}
@@ -833,17 +793,6 @@ function loadAllSeasons(){
   } else {
     allSeasons['FA26'].styles=FA26_PLAN;
     allSeasons['FA26'].totalBT=115;
-  }
-  // Ensure SP27 always exists (pre-loaded with Follower info)
-  if(!allSeasons['SP27']){
-    allSeasons['SP27']={name:'SP27',totalBT:80,styles:SP27_PLAN,progress:{}};
-  } else {
-    // Merge SP27_PLAN to update bt/sp while preserving any manual edits to sp
-    allSeasons['SP27'].styles=SP27_PLAN.map(plan=>{
-      const existing=allSeasons['SP27'].styles?.find(e=>e.base===plan.base)||{};
-      return{...plan, sp: existing.sp??plan.sp};
-    });
-    allSeasons['SP27'].totalBT=80;
   }
   // ── Migration：重新解析舊版 bt 陣列（如 ["REG & PLUS"] → ["REG","PLUS"]）
   Object.values(allSeasons).forEach(season=>{
@@ -1266,6 +1215,8 @@ function runCompare(){
     let btCount=1;if(sBTCountVal){const n=parseInt(row[parseInt(sBTCountVal)]);if(!isNaN(n)&&n>0)btCount=n;}
     let btTypes=[];if(hasBTTypes)btTypes=parseBTTypes(row[parseInt(sBTTypesVal)]);
     const btTypesKnown=btTypes.length>0;
+    // 當 BT 種類已知時，以解析出的種類數量為準（避免 "REG & PLUS" 被算成 1 個）
+    if(btTypesKnown) btCount=btTypes.length;
     const hist=historyMap[base];const isDup=!!hist;
     const histBT=hist?hist.bt:[];const histSeasons=hist?hist.s:[];
     let coveredTypes=[],newTypes=[];
@@ -1344,6 +1295,18 @@ function toggleAll(checked){
 function clearSelection(){selectedStyles.clear();Object.keys(selectedBTs).forEach(k=>delete selectedBTs[k]);document.getElementById('cb-all').checked=false;renderTable();updateSelBar();updateCalc();if(currentCompSeason) syncSelectionsToProgress(currentCompSeason);}
 
 // ── 從選款建立進度追蹤 ────────────────────────────────────
+function updateModalBtn(){
+  const name=(document.getElementById('modal-season-name').value||'').trim().toUpperCase();
+  const btn=document.getElementById('modal-confirm-btn');
+  if(!btn)return;
+  if(name&&allSeasons[name]){
+    btn.textContent='🔄 更新款式（保留進度）';
+    btn.style.background='var(--teal,#009688)';
+  } else {
+    btn.textContent=' 建立並切換到進度頁';
+    btn.style.background='var(--blue)';
+  }
+}
 function showCreateSeasonModal(){
   const selRows=results.filter(r=>selectedStyles.has(r.base));
   if(!selRows.length){alert('請先在表格中勾選要製作的款式');return;}
@@ -1352,12 +1315,15 @@ function showCreateSeasonModal(){
   document.getElementById('modal-sel-bt').textContent=selBT;
   // Pre-fill total BT with current season total if available
   document.getElementById('modal-total-bt').value=totalBT||'';
-  // Try to guess season name from first result's season field
-  const guessedSeason=selRows[0]?.season||'';
-  document.getElementById('modal-season-name').value=guessedSeason;
+  // Try to guess season name from comp session name
+  const guessedSeason=currentCompSeason||selRows[0]?.season||'';
+  const nameInput=document.getElementById('modal-season-name');
+  nameInput.value=guessedSeason;
+  nameInput.oninput=updateModalBtn;
   const modal=document.getElementById('create-season-modal');
   modal.style.display='flex';
-  setTimeout(()=>document.getElementById('modal-season-name').focus(),100);
+  updateModalBtn();
+  setTimeout(()=>nameInput.focus(),100);
 }
 
 function hideCreateSeasonModal(){
@@ -1367,7 +1333,11 @@ function hideCreateSeasonModal(){
 function confirmCreateSeason(){
   const name=document.getElementById('modal-season-name').value.trim().toUpperCase();
   if(!name){alert('請輸入季別名稱');return;}
-  if(allSeasons[name]){if(!confirm(`${name} 已存在，確定要覆蓋？`))return;}
+  const isUpdate=!!allSeasons[name];
+  if(isUpdate){
+    const selCount=results.filter(r=>selectedStyles.has(r.base)).length;
+    if(!confirm(`「${name}」進度追蹤已存在。\n\n確定要用目前勾選的 ${selCount} 款更新款式嗎？\n\n✅ 已進單 / 已完成的進度資料會保留\n⚠️ 多選出去的款式進度也保留（不影響顯示）`))return;
+  }
   const inputBT=parseInt(document.getElementById('modal-total-bt').value);
   const useTotalBT=(!isNaN(inputBT)&&inputBT>0)?inputBT:totalBT;
 
@@ -1377,13 +1347,20 @@ function confirmCreateSeason(){
     return{base:r.base,bt:selBTArr,btCount:selBTArr.length||r.btCount};
   });
 
-  allSeasons[name]={name,totalBT:useTotalBT,styles,progress:{}};
-  styles.forEach(s=>{allSeasons[name].progress[s.base]={ordered:false,done:false,note:''};});
+  // 更新已有季別時保留進度資料，全新季別才清空
+  const existingProgress=isUpdate?(allSeasons[name].progress||{}):{};
+  allSeasons[name]={name,totalBT:useTotalBT,styles,progress:existingProgress};
+  // 只為沒有進度的新款初始化
+  styles.forEach(s=>{
+    if(!allSeasons[name].progress[s.base])
+      allSeasons[name].progress[s.base]={ordered:false,done:false,note:'',excludedBT:[]};
+  });
   saveAllSeasons();
   hideCreateSeasonModal();
   currentSeasonKey=name;
   switchTab('progress');
-  showToast(` 已建立 ${name} 進度追蹤（${styles.length} 款）`,'teal-t');
+  const msg=isUpdate?`✅ 已更新 ${name} 款式（${styles.length} 款，進度保留）`:`✅ 已建立 ${name} 進度追蹤（${styles.length} 款）`;
+  showToast(msg,'teal-t');
 }
 
 // Close modal on backdrop click
