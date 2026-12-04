@@ -26,7 +26,25 @@ header h1 span{display:none}
 .tab-btn{font-size:13px;font-weight:500;padding:.6rem 1.2rem;border:none;background:none;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:color .15s,border-color .15s}
 .tab-btn:hover{color:var(--text)}
 .tab-btn.active{color:var(--blue);border-bottom-color:var(--blue);font-weight:600}
-main{max-width:960px;margin:0 auto;padding:1.75rem 1.5rem 5rem}
+main{max-width:1500px;margin:0 auto;padding:1.75rem 2.5rem 5rem}
+.sync-status{font-size:11px;padding:3px 10px;border-radius:12px;border:.5px solid var(--border2);background:var(--surface2);color:var(--text3);white-space:nowrap;transition:all .3s}
+.sync-ok{background:#e8f5e9;color:#2e7d32;border-color:#a5d6a7}
+.sync-syncing{background:var(--blue-bg);color:var(--blue);border-color:var(--blue)}
+.sync-err{background:#fce4e4;color:#c0392b;border-color:#f1948a}
+.sync-pending{background:var(--navy-bg);color:var(--navy);border-color:var(--navy)}
+.sync-warn{background:#fff8e1;color:#e65100;border-color:#ffcc80}
+.btn-gear{background:none;border:.5px solid var(--border2);border-radius:7px;width:30px;height:30px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;color:var(--text2);flex-shrink:0;transition:background .15s}
+.btn-gear:hover{background:var(--surface2);color:var(--text)}
+.settings-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:60;display:none;align-items:center;justify-content:center}
+.settings-box{background:var(--surface);border-radius:16px;padding:1.5rem;width:460px;max-width:92vw;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+.settings-title{font-size:15px;font-weight:600;margin-bottom:1rem;display:flex;align-items:center;gap:8px}
+.settings-row{margin-bottom:.85rem}
+.settings-lbl{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin-bottom:4px}
+.settings-desc{font-size:12px;color:var(--text2);margin-bottom:6px}
+.settings-input{width:100%;font-size:13px;padding:7px 10px;border:.5px solid var(--border2);border-radius:7px;background:var(--surface2);color:var(--text);outline:none;font-family:monospace}
+.settings-input:focus{border-color:var(--blue)}
+.settings-actions{display:flex;gap:8px;margin-top:1.1rem}
+.settings-pat-status{font-size:12px;margin-top:5px}
 .tab-content{display:none}.tab-content.active{display:block}
 .slabel{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--text3);margin-bottom:.5rem}
 .info-bar{border-radius:10px;padding:.65rem 1rem;margin-bottom:1.25rem;font-size:13px;display:flex;align-items:flex-start;gap:8px}
@@ -205,6 +223,8 @@ tr.p-done:hover td{background:var(--blue-bg)}
 .toast.show{opacity:1;transform:translateY(0)}
 .toast.teal-t{background:var(--blue)}
 .toast.red-t{background:#c0392b}
+
+.hist-edit-row input{width:100%;padding:.3rem .5rem;border:1px solid var(--blue);border-radius:6px;font-size:12.5px;background:var(--bg);color:var(--text)}
 </style>
 </head>
 <body>
@@ -212,10 +232,34 @@ tr.p-done:hover td{background:var(--blue-bg)}
   <div class="dot"></div>
   <h1>3D Final Sample 工具<span>比對 & 進度管理</span></h1>
   <div class="hist-badge" id="hist-badge">歷史：FA25 / SP26 / SU26 · 54 款</div>
+  <div id="sync-status" class="sync-status" style="display:none"></div>
+  <button class="btn-gear" onclick="showSettings()" title="設定 / GitHub 同步">⚙</button>
 </header>
+<!-- Settings Modal -->
+<div class="settings-overlay" id="settings-modal">
+  <div class="settings-box">
+    <div class="settings-title">⚙ 設定</div>
+    <div class="settings-row">
+      <div class="settings-lbl">GitHub 同步</div>
+      <div class="settings-desc">輸入你的 GitHub Personal Access Token（PAT），讓所有人都能讀取最新資料。<br>只有管理員需要設定 Token；其他人開啟頁面時會自動從 GitHub 讀取。<br><a href="https://github.com/settings/tokens/new?scopes=repo&description=koh3d-sync" target="_blank" style="color:var(--blue);font-size:12px">點這裡申請 Token（需要 repo 權限）</a></div>
+      <input type="password" id="pat-input" class="settings-input" placeholder="ghp_xxxxxxxxxxxxxxx">
+      <div id="settings-pat-status" class="settings-pat-status"></div>
+    </div>
+    <div class="settings-row">
+      <div class="settings-lbl">資料儲存位置</div>
+      <div class="settings-desc" style="font-family:monospace;font-size:11px;background:var(--surface2);padding:5px 8px;border-radius:6px">github.com/rouziforfun/koh3dfinalsample → koh3d-data.json</div>
+    </div>
+    <div class="settings-actions">
+      <button class="btn-sm teal" onclick="savePAT()">儲存 Token</button>
+      <button class="btn-sm" id="btn-force-sync" onclick="forceSyncNow()">立即同步至 GitHub</button>
+      <button class="btn-sm" onclick="closeSettings()" style="margin-left:auto">關閉</button>
+    </div>
+  </div>
+</div>
 <div class="tab-bar">
   <button class="tab-btn active" id="tab-btn-compare" onclick="switchTab('compare')"> 款式比對</button>
   <button class="tab-btn" id="tab-btn-progress" onclick="switchTab('progress')"> 當季進度</button>
+  <button class="tab-btn" id="tab-btn-history" onclick="switchTab('history')">歷史紀錄</button>
 </div>
 <main>
 
@@ -369,10 +413,11 @@ tr.p-done:hover td{background:var(--blue-bg)}
         </label>
         <div id="new-season-col-setup" style="display:none;margin-top:10px">
           <div style="margin-top:8px">
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
               <div><div style="font-size:10px;color:var(--text3);margin-bottom:3px;font-weight:600;letter-spacing:.05em;text-transform:uppercase">款號</div><select id="ns-style" style="width:100%;font-size:12px;padding:4px 6px;border:.5px solid var(--border2);border-radius:6px;background:var(--surface2);color:var(--text);outline:none"></select></div>
               <div><div style="font-size:10px;color:var(--text3);margin-bottom:3px;font-weight:600;letter-spacing:.05em;text-transform:uppercase">Body Type 數量</div><select id="ns-bt-count" style="width:100%;font-size:12px;padding:4px 6px;border:.5px solid var(--border2);border-radius:6px;background:var(--surface2);color:var(--text);outline:none"><option value="">—</option></select></div>
               <div><div style="font-size:10px;color:var(--text3);margin-bottom:3px;font-weight:600;letter-spacing:.05em;text-transform:uppercase">Body Type</div><select id="ns-bt-types" style="width:100%;font-size:12px;padding:4px 6px;border:.5px solid var(--border2);border-radius:6px;background:var(--surface2);color:var(--text);outline:none"><option value="">—</option></select></div>
+              <div><div style="font-size:10px;color:var(--text3);margin-bottom:3px;font-weight:600;letter-spacing:.05em;text-transform:uppercase">業務名稱 <span style="font-weight:400;opacity:.6">(選填)</span></div><select id="ns-salesperson" style="width:100%;font-size:12px;padding:4px 6px;border:.5px solid var(--border2);border-radius:6px;background:var(--surface2);color:var(--text);outline:none"><option value="">—</option></select></div>
             </div>
           </div>
         </div>
@@ -387,6 +432,46 @@ tr.p-done:hover td{background:var(--blue-bg)}
   <!-- Season content (dynamic) -->
   <div id="season-content"></div>
 
+</div>
+
+<!-- ══ TAB 3: 歷史紀錄 ══════════════════════════════════ -->
+<div id="tab-history" class="tab-content">
+  <div style="padding:1.5rem 0 4rem">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:1.2rem;flex-wrap:wrap">
+      <input id="hist-search" type="text" placeholder="搜尋款號…"
+        style="flex:1;min-width:160px;padding:.45rem .8rem;border:.5px solid var(--border);border-radius:8px;font-size:13px;background:var(--surface);color:var(--text)"
+        oninput="renderHistTab()">
+      <button class="btn-sm" onclick="showAddHistForm()" style="background:var(--blue);color:#fff;border-color:var(--blue)">＋ 新增款式</button>
+    </div>
+    <div id="hist-add-form" style="display:none;background:var(--surface);border:.5px solid var(--border);border-radius:12px;padding:1rem 1.2rem;margin-bottom:1rem">
+      <div style="font-size:13px;font-weight:600;margin-bottom:.8rem">新增歷史款式</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
+        <div><div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">款號</div>
+          <input id="hadd-base" type="text" placeholder="如 MX6SK104"
+            style="padding:.38rem .6rem;border:.5px solid var(--border);border-radius:7px;font-size:13px;width:140px;background:var(--bg);color:var(--text)"></div>
+        <div><div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">季別（逗號分隔）</div>
+          <input id="hadd-seasons" type="text" placeholder="如 FA25, SP26"
+            style="padding:.38rem .6rem;border:.5px solid var(--border);border-radius:7px;font-size:13px;width:160px;background:var(--bg);color:var(--text)"></div>
+        <div><div style="font-size:11px;color:var(--text-muted);margin-bottom:3px">Body Types（逗號分隔）</div>
+          <input id="hadd-bt" type="text" placeholder="如 REG, PLUS"
+            style="padding:.38rem .6rem;border:.5px solid var(--border);border-radius:7px;font-size:13px;width:200px;background:var(--bg);color:var(--text)"></div>
+        <button class="btn-sm" onclick="confirmAddHist()" style="background:var(--blue);color:#fff;border-color:var(--blue)">儲存</button>
+        <button class="btn-sm" onclick="document.getElementById('hist-add-form').style.display='none'">取消</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th style="width:150px">款號</th>
+          <th style="width:140px">歷史季別</th>
+          <th>Body Types</th>
+          <th style="width:130px;text-align:center">操作</th>
+        </tr></thead>
+        <tbody id="hist-tbody"></tbody>
+      </table>
+    </div>
+    <div id="hist-count" style="font-size:12px;color:var(--text-muted);margin-top:.6rem"></div>
+  </div>
 </div>
 </main>
 <div class="toast" id="toast"></div>
@@ -405,7 +490,17 @@ function parseBTTypes(val){
     .map(s => s.replace(/__BIGT__/g,'B&T').replace(/__BT__/g,'B&T').trim().toUpperCase())
     .filter(s => s.length > 0);
 }
-function btMatch(a,b){a=a.toUpperCase().trim();b=b.toUpperCase().trim();if(a===b)return true;if(a.startsWith(b)||b.startsWith(a))return true;const syns=[['REG','REGULAR','REGULAR FIT'],['PLUS','PLUS SIZE','B&T','BIG & TALL','BIG AND TALL','TALL'],['PETITE','PETITE FIT'],['ADP','ADAPTIVE']];for(const g of syns){if(g.some(x=>a.startsWith(x)||x.startsWith(a))&&g.some(x=>b.startsWith(x)||x.startsWith(b)))return true}return false}
+function btMatch(a,b){a=a.toUpperCase().trim();b=b.toUpperCase().trim();if(a===b)return true;if(a.startsWith(b)||b.startsWith(a))return true;const syns=[['REG','REGULAR','REGULAR FIT'],['PLUS','PLUS SIZE','B&T','BIG & TALL','BIG AND TALL','TALL','B','T'],['PETITE','PETITE FIT'],['ADP','ADAPTIVE']];for(const g of syns){if(g.some(x=>a.startsWith(x)||x.startsWith(a))&&g.some(x=>b.startsWith(x)||x.startsWith(b)))return true}return false}
+// 修復舊版將 B&T 拆成 ["B","T"] 的殘存資料
+function normalizeBTArray(arr){
+  const hasStray = arr.includes('B') || arr.includes('T');
+  if(!hasStray) return arr;
+  const hasBT = arr.some(b => /^B.?(&|AND).?T$/i.test(b) || b==='B&T');
+  const out = arr.filter(b => b!=='B' && b!=='T');
+  if(hasStray && !hasBT) out.push('B&T');
+  return out;
+}
+
 // 大尺碼去重（PLUS / B&T 只顯示一個）
 function deduplicateBT(arr){
   let hadLarge = false;
@@ -692,7 +787,7 @@ function loadAllSeasons(){
     if(season.styles) season.styles.forEach(s=>{
       if(Array.isArray(s.bt) && s.bt.length > 0){
         const reparsed = s.bt.flatMap(b => parseBTTypes(b));
-        s.bt = [...new Set(reparsed)];
+        s.bt = [...new Set(normalizeBTArray(reparsed))];
         s.btCount = s.bt.length || s.btCount;
       }
     });
@@ -709,6 +804,7 @@ function loadAllSeasons(){
 
 function saveAllSeasons(){
   try{localStorage.setItem(STORAGE_KEY,JSON.stringify(allSeasons));}catch(e){}
+  ghScheduleSync();
 }
 
 function rebuildHistoryFromSeasons(){
@@ -725,6 +821,7 @@ function rebuildHistoryFromSeasons(){
       }
     });
   });
+  applyHistOverrides();
   updateHistBadge();
 }
 
@@ -811,11 +908,12 @@ function renderSeasonContent(){
       <button class="pfbtn" id="pf-done" onclick="setPFilter('done')">已完成（${doneSt.length}）</button>
       <input class="search-input" type="text" id="p-search" placeholder="搜尋款號…" oninput="renderProgressTable()">
       <button class="btn-sm" onclick="exportProgress()">匯出進度表</button>
+      <button class="btn-sm" onclick="emailReminder()" title="開啟 Outlook 寄送催單提醒"> 催單通知</button>
     </div>
     <div class="table-wrap">
       <table>
         <thead><tr>
-          <th style="width:36px">#</th><th>款號</th><th>Body Types</th>
+          <th style="width:36px">#</th><th>款號</th><th>業務</th><th>Body Types</th>
           <th style="width:60px;text-align:center">Body Type 數</th>
           <th style="width:80px;text-align:center"> 已進單</th>
           <th style="width:80px;text-align:center"> 已完成</th>
@@ -890,7 +988,7 @@ function renderProgressTable(){
   const items=getPFiltered();
   const tbody=document.getElementById('p-tbody');
   if(!tbody)return;
-  if(!items.length){tbody.innerHTML='<tr class="empty-row"><td colspan="7">沒有符合條件的款式</td></tr>';return;}
+  if(!items.length){tbody.innerHTML='<tr class="empty-row"><td colspan="8">沒有符合條件的款式</td></tr>';return;}
   tbody.innerHTML=items.map((s,i)=>{
     const st=season.progress[s.base]||{ordered:false,done:false,note:'',excludedBT:[]};
     const excl=new Set(st.excludedBT||[]);
@@ -903,6 +1001,7 @@ function renderProgressTable(){
     return`<tr class="${rowCls}">
       <td style="color:var(--text3);font-size:11px">${i+1}</td>
       <td class="style-no">${esc(s.base)}</td>
+      <td><input class="note-input" type="text" value="${esc(s.sp||'')}" placeholder="業務…" style="width:72px" onchange="onSpChange('${esc(s.base)}',this.value)"></td>
       <td>${btTags}</td>
       <td style="text-align:center;font-weight:600;color:var(--text2)">${activeCnt}<span style="color:var(--text3);font-weight:400;font-size:11px">/${s.btCount}</span></td>
       <td style="text-align:center"><input type="checkbox" class="p-cb blue-cb" ${st.ordered?'checked':''} onchange="onOrderedChange('${esc(s.base)}',this.checked)"></td>
@@ -938,16 +1037,23 @@ function onNoteChange(base,val){
   saveAllSeasons();
 }
 
+function onSpChange(base,val){
+  const season=allSeasons[currentSeasonKey];if(!season)return;
+  const s=season.styles.find(x=>x.base===base);
+  if(s) s.sp=val.trim();
+  saveAllSeasons();
+}
+
 function exportProgress(){
   const season=allSeasons[currentSeasonKey];if(!season)return;
-  const data=[['款號','Body Type 種類','Body Type 數量','已進單','已完成','備註'],
+  const data=[['款號','業務','Body Type 種類','Body Type 數量','已進單','已完成','備註'],
     ...season.styles.map(s=>{
       const st=season.progress[s.base]||{};
       const excl=new Set(st.excludedBT||[]);
       const activeBT=s.bt.filter(b=>!excl.has(b));
-      return[s.base, activeBT.join(' + '), activeBT.length, st.ordered?'V':'', st.done?'V':'', st.note||''];
+      return[s.base, s.sp||'', activeBT.join(' + '), activeBT.length, st.ordered?'V':'', st.done?'V':'', st.note||''];
     })];
-  const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=[{wch:16},{wch:24},{wch:8},{wch:8},{wch:8},{wch:24}];
+  const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=[{wch:16},{wch:14},{wch:24},{wch:8},{wch:8},{wch:8},{wch:24}];
   const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,currentSeasonKey+'進度');
   XLSX.writeFile(wb,`3D_${currentSeasonKey}_進度.xlsx`);
 }
@@ -966,6 +1072,7 @@ document.getElementById('file-new-season').addEventListener('change',function(){
     fillSel(document.getElementById('ns-style'),hdrs,/style|款式|編號|item/i,false);
     fillSel(document.getElementById('ns-bt-count'),hdrs,/^body.?type$|^bt$|body.*qty/i,true);
     fillSel(document.getElementById('ns-bt-types'),hdrs,/3d.*製作|製作|bt.*type.*list/i,true);
+    fillSel(document.getElementById('ns-salesperson'),hdrs,/^業務$|業務名|業務人員|sales.*rep|salesperson|account.*mgr|^AM$|^Follower$/i,true);
     document.getElementById('new-season-col-setup').style.display='block';
   });
 });
@@ -989,7 +1096,9 @@ function confirmAddSeason(){
       let btCount=1;if(btCCol){const n=parseInt(row[parseInt(btCCol)]);if(!isNaN(n)&&n>0)btCount=n;}
       let bt=[];if(btTCol)bt=parseBTTypes(row[parseInt(btTCol)]);
       if(!bt.length)bt=btCount===1?['REG']:['REG'];
-      styles.push({base,bt,btCount});
+      const spCol=document.getElementById('ns-salesperson').value;
+      const sp=spCol?String(row[parseInt(spCol)]||'').trim():'';
+      styles.push({base,bt,btCount,sp});
     });
   }
 
@@ -1010,6 +1119,7 @@ function switchTab(tab){
   document.getElementById('tab-'+tab).classList.add('active');
   document.getElementById('tab-btn-'+tab).classList.add('active');
   if(tab==='progress'){renderSeasonTabs();renderSeasonContent();}
+  if(tab==='history') renderHistTab();
 }
 
 // ══ 款式比對（Tab 1）═══════════════════════════════════
@@ -1097,7 +1207,7 @@ function updateCalc(){
 }
 
 function initSelectedBTs(r){
-  const btSet=new Set(r.btTypesKnown?r.btTypes:r.btCount===1?['REG']:[]);
+  const btSet=new Set(normalizeBTArray(r.btTypesKnown?r.btTypes:r.btCount===1?['REG']:[]));
   selectedBTs[r.base]=btSet;
 }
 function toggleStyle(base,checked){
@@ -1354,10 +1464,245 @@ document.addEventListener('dragleave', e => {
   }
 });
 
-loadAllSeasons();
-rebuildHistoryFromSeasons();
-loadCompSessions();
-renderCompTabs();
+// ══ GitHub 共享同步 — 常數（需在 initApp 之前定義）══════════
+const GH_OWNER='rouziforfun', GH_REPO='koh3dfinalsample', GH_FILE='koh3d-data.json';
+const GH_RAW=`https://raw.githubusercontent.com/${GH_OWNER}/${GH_REPO}/main/${GH_FILE}`;
+const GH_API=`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${GH_FILE}`;
+const GH_PAT_KEY='koh3d_gh_pat';
+let ghPAT=localStorage.getItem(GH_PAT_KEY)||'';
+let ghSyncTimer=null, ghSyncing=false;
+
+(async function initApp(){
+  const statusEl = document.getElementById('sync-status');
+  if(statusEl) statusEl.style.display = '';
+  setSyncStatus('載入中…','syncing');
+  const ghData = await ghLoad();
+  if(ghData && ghData.v === 1){
+    try{
+      if(ghData.seasons) localStorage.setItem(STORAGE_KEY, JSON.stringify(ghData.seasons));
+      if(ghData.histOverrides) localStorage.setItem(HIST_OVR_KEY, JSON.stringify(ghData.histOverrides));
+      setSyncStatus('已從 GitHub 讀取 ✓','ok');
+      setTimeout(()=>{ if(document.getElementById('sync-status').textContent.includes('GitHub')) setSyncStatus('',''); },4000);
+    }catch(e){ setSyncStatus('', ''); }
+  } else {
+    setSyncStatus(ghPAT ? '離線（本地資料）' : '', '');
+    if(!ghPAT) statusEl.style.display = 'none';
+  }
+  loadAllSeasons();
+  loadHistOverrides();
+  rebuildHistoryFromSeasons();
+  loadCompSessions();
+  renderCompTabs();
+})();
+
+// ══ GitHub 共享同步 — 函數 ══════════════════════════════════
+function setSyncStatus(msg, type=''){
+  const el=document.getElementById('sync-status');
+  if(!el) return;
+  el.textContent=msg;
+  el.className='sync-status'+(type?' sync-'+type:'');
+  el.style.display=msg?'':'none';
+}
+async function ghLoad(){
+  try{ const r=await fetch(GH_RAW+'?t='+Date.now()); if(!r.ok) return null; return await r.json(); }
+  catch(e){ return null; }
+}
+async function ghSave(){
+  if(!ghPAT){ setSyncStatus('未設定 Token，僅本地儲存','warn'); return false; }
+  if(ghSyncing) return false;
+  ghSyncing=true; setSyncStatus('同步中…','syncing');
+  try{
+    const data={v:1,ts:new Date().toISOString(),seasons:allSeasons,histOverrides};
+    const content=btoa(unescape(encodeURIComponent(JSON.stringify(data,null,2))));
+    // GET current SHA
+    let sha=null;
+    try{
+      const hdr={'Accept':'application/vnd.github.v3+json','Authorization':`token ${ghPAT}`};
+      const sr=await fetch(GH_API,{headers:hdr});
+      if(sr.ok){ const sj=await sr.json(); sha=sj.sha||null; }
+    }catch(e){}
+    const body={message:`Update progress ${new Date().toISOString().slice(0,16)}`,content,branch:'main'};
+    if(sha) body.sha=sha;
+    const r=await fetch(GH_API,{method:'PUT',headers:{'Authorization':`token ${ghPAT}`,'Content-Type':'application/json','Accept':'application/vnd.github.v3+json'},body:JSON.stringify(body)});
+    if(r.ok){ setSyncStatus('已同步 ✓','ok'); setTimeout(()=>setSyncStatus('',''),5000); return true; }
+    else{ setSyncStatus('同步失敗 ✗','err'); return false; }
+  }catch(e){ setSyncStatus('同步失敗 ✗','err'); return false; }
+  finally{ ghSyncing=false; }
+}
+function ghScheduleSync(){
+  if(!ghPAT) return;
+  if(ghSyncTimer) clearTimeout(ghSyncTimer);
+  setSyncStatus('未儲存…','pending');
+  ghSyncTimer=setTimeout(()=>ghSave(), 4000);
+}
+
+// ══ Email 催單 ════════════════════════════════════════════
+function emailReminder(){
+  const season=allSeasons[currentSeasonKey];
+  if(!season) return;
+  const pending=season.styles.filter(s=>!season.progress[s.base]?.ordered&&!season.progress[s.base]?.done);
+  if(!pending.length){ showToast('目前沒有待進單款式','teal-t'); return; }
+  const groups={};const noSP=[];
+  pending.forEach(s=>{
+    const sp=(s.sp||'').trim();
+    if(!sp){ noSP.push(s); return; }
+    if(!groups[sp]) groups[sp]=[];
+    groups[sp].push(s);
+  });
+  const sections=[];
+  Object.entries(groups).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([sp,items])=>{
+    const styleList=items.map(s=>s.base).join('\n');
+    sections.push(`Hi ${sp},\n以下為${currentSeasonKey} 3D final sample尚未進單款式，再請幫忙安排進單~謝謝！\n\n${styleList}`);
+  });
+  if(noSP.length){
+    const styleList=noSP.map(s=>s.base).join('\n');
+    sections.push(`Hi（業務未指定），\n以下為${currentSeasonKey} 3D final sample尚未進單款式，再請幫忙安排進單~謝謝！\n\n${styleList}`);
+  }
+  const subject=encodeURIComponent(`[${currentSeasonKey}] 3D Final Sample 催單通知`);
+  const body=encodeURIComponent(sections.join('\n\n----------\n\n'));
+  window.location.href=`mailto:?subject=${subject}&body=${body}`;
+}
+
+// ══ 設定 Modal ════════════════════════════════════════════
+function showSettings(){
+  document.getElementById('settings-modal').style.display='flex';
+  document.getElementById('pat-input').value=ghPAT;
+  updateSettingsStatus();
+}
+function closeSettings(){ document.getElementById('settings-modal').style.display='none'; }
+function savePAT(){
+  const pat=document.getElementById('pat-input').value.trim();
+  ghPAT=pat;
+  if(pat) localStorage.setItem(GH_PAT_KEY,pat);
+  else localStorage.removeItem(GH_PAT_KEY);
+  updateSettingsStatus();
+  showToast(pat?'Token 已儲存，將自動同步':'Token 已清除（僅本地模式）','teal-t');
+}
+function updateSettingsStatus(){
+  const el=document.getElementById('settings-pat-status');
+  if(!el) return;
+  if(ghPAT){ el.textContent=`✓ Token 已設定（前4碼：${ghPAT.slice(0,4)}…）`; el.style.color='var(--blue)'; }
+  else{ el.textContent='未設定 Token，資料僅儲存在本地瀏覽器（其他人無法讀取你的進度）'; el.style.color='var(--text3)'; }
+}
+async function forceSyncNow(){
+  if(!ghPAT){ alert('請先設定 GitHub Token'); return; }
+  const btn=document.getElementById('btn-force-sync');
+  btn.disabled=true; btn.textContent='同步中…';
+  const ok=await ghSave();
+  btn.disabled=false; btn.textContent='立即同步至 GitHub';
+  showToast(ok?'同步成功 ✓':'同步失敗，請確認 Token 是否正確',ok?'teal-t':'red-t');
+}
+document.addEventListener('click',e=>{
+  if(e.target===document.getElementById('settings-modal')) closeSettings();
+});
+
+// ══ 歷史紀錄後台 ════════════════════════════════════════
+const HIST_OVR_KEY = '3d_hist_overrides_v1';
+let histOverrides = {};
+
+function loadHistOverrides(){
+  try{ const d=localStorage.getItem(HIST_OVR_KEY); if(d) histOverrides=JSON.parse(d); }catch(e){}
+}
+function saveHistOverrides(){
+  try{ localStorage.setItem(HIST_OVR_KEY,JSON.stringify(histOverrides)); }catch(e){}
+  ghScheduleSync();
+}
+function applyHistOverrides(){
+  Object.entries(histOverrides).forEach(([base,ovr])=>{
+    if(ovr._del){ delete historyMap[base]; return; }
+    historyMap[base]={s:ovr.s, bt:ovr.bt};
+  });
+}
+function getFullHistoryList(){
+  const map=JSON.parse(JSON.stringify(HISTORY_RAW));
+  Object.entries(allSeasons).forEach(([seasonKey,season])=>{
+    season.styles.forEach(s=>{
+      const st=season.progress?.[s.base];
+      if(st?.done){
+        if(!map[s.base]) map[s.base]={s:[],bt:[]};
+        if(!map[s.base].s.includes(seasonKey)) map[s.base].s.push(seasonKey);
+        s.bt.forEach(b=>{ if(!map[s.base].bt.includes(b)) map[s.base].bt.push(b); });
+      }
+    });
+  });
+  Object.entries(histOverrides).forEach(([base,ovr])=>{
+    if(ovr._del){ delete map[base]; return; }
+    map[base]={s:ovr.s, bt:ovr.bt};
+  });
+  return map;
+}
+function renderHistTab(){
+  const q=(document.getElementById('hist-search')?.value||'').trim().toUpperCase();
+  const map=getFullHistoryList();
+  const entries=Object.entries(map).filter(([base])=>!q||base.includes(q));
+  entries.sort((a,b)=>a[0].localeCompare(b[0]));
+  const tbody=document.getElementById('hist-tbody');
+  if(!tbody) return;
+  tbody.innerHTML=entries.map(([base,rec])=>{
+    const hasOvr=!!histOverrides[base]&&!histOverrides[base]._del;
+    return `<tr id="hrow-${base}">
+      <td style="font-weight:600;font-size:13px">${base}${hasOvr?' <span style="font-size:10px;color:var(--blue)">✎</span>':''}</td>
+      <td style="font-size:12.5px">${rec.s.join(', ')}</td>
+      <td>${rec.bt.map(b=>`<span class="bt-tag">${b}</span>`).join(' ')}</td>
+      <td style="text-align:center;white-space:nowrap">
+        <button class="btn-sm" style="font-size:11px;padding:3px 10px" onclick="startEditHist('${base}')">編輯</button>
+        <button class="btn-sm" style="font-size:11px;padding:3px 10px;color:#c00;border-color:#c00" onclick="deleteHist('${base}')">刪除</button>
+      </td>
+    </tr>`;
+  }).join('');
+  const cnt=document.getElementById('hist-count');
+  if(cnt) cnt.textContent=`共 ${entries.length} 筆`;
+}
+function startEditHist(base){
+  const map=getFullHistoryList();
+  const rec=map[base]; if(!rec) return;
+  const row=document.getElementById('hrow-'+base); if(!row) return;
+  row.innerHTML=`
+    <td><input id="hedit-base-${base}" value="${base}" style="width:120px;padding:.3rem .5rem;border:1px solid var(--blue);border-radius:6px;font-size:12.5px;background:var(--bg);color:var(--text)"></td>
+    <td><input id="hedit-s-${base}" value="${rec.s.join(', ')}" style="width:100%;padding:.3rem .5rem;border:1px solid var(--blue);border-radius:6px;font-size:12.5px;background:var(--bg);color:var(--text)"></td>
+    <td><input id="hedit-bt-${base}" value="${rec.bt.join(', ')}" style="width:100%;padding:.3rem .5rem;border:1px solid var(--blue);border-radius:6px;font-size:12.5px;background:var(--bg);color:var(--text)"></td>
+    <td style="text-align:center;white-space:nowrap">
+      <button class="btn-sm" style="font-size:11px;padding:3px 10px;background:var(--blue);color:#fff;border-color:var(--blue)" onclick="saveEditHist('${base}')">儲存</button>
+      <button class="btn-sm" style="font-size:11px;padding:3px 10px" onclick="renderHistTab()">取消</button>
+    </td>`;
+}
+function saveEditHist(oldBase){
+  const newBase=(document.getElementById('hedit-base-'+oldBase)?.value||'').trim().toUpperCase();
+  const seasons=(document.getElementById('hedit-s-'+oldBase)?.value||'').split(',').map(s=>s.trim()).filter(Boolean);
+  const bts=(document.getElementById('hedit-bt-'+oldBase)?.value||'').split(',').map(s=>s.trim().toUpperCase()).filter(Boolean);
+  if(!newBase){alert('款號不能空白');return;}
+  if(newBase!==oldBase) histOverrides[oldBase]={_del:true};
+  histOverrides[newBase]={s:seasons,bt:bts,_del:false};
+  saveHistOverrides();
+  rebuildHistoryFromSeasons();
+  updateHistBadge();
+  renderHistTab();
+}
+function deleteHist(base){
+  if(!confirm('確定刪除「'+base+'」歷史紀錄？')) return;
+  histOverrides[base]={_del:true};
+  saveHistOverrides();
+  rebuildHistoryFromSeasons();
+  updateHistBadge();
+  renderHistTab();
+}
+function showAddHistForm(){
+  document.getElementById('hist-add-form').style.display='';
+  document.getElementById('hadd-base').focus();
+}
+function confirmAddHist(){
+  const base=(document.getElementById('hadd-base')?.value||'').trim().toUpperCase();
+  const seasons=(document.getElementById('hadd-seasons')?.value||'').split(',').map(s=>s.trim()).filter(Boolean);
+  const bts=(document.getElementById('hadd-bt')?.value||'').split(',').map(s=>s.trim().toUpperCase()).filter(Boolean);
+  if(!base){alert('款號不能空白');return;}
+  histOverrides[base]={s:seasons,bt:bts,_del:false};
+  saveHistOverrides();
+  rebuildHistoryFromSeasons();
+  updateHistBadge();
+  document.getElementById('hist-add-form').style.display='none';
+  ['hadd-base','hadd-seasons','hadd-bt'].forEach(id=>document.getElementById(id).value='');
+  renderHistTab();
+}
 </script>
 </body>
 </html>
