@@ -1,6 +1,6 @@
 {
   "v": 1,
-  "ts": "2026-12-04T06:04:22.520Z",
+  "ts": "2026-12-04T06:33:57.307Z",
   "seasons": {
     "FA26": {
       "name": "FA26",
@@ -452,7 +452,8 @@
           "done": true,
           "note": ""
         }
-      }
+      },
+      "archived": true
     },
     "FA26 ADD": {
       "name": "FA26 ADD",
@@ -472,11 +473,12 @@
           "done": true,
           "note": ""
         }
-      }
+      },
+      "archived": true
     },
     "SP27": {
       "name": "SP27",
-      "totalBT": 84,
+      "totalBT": 80,
       "styles": [
         {
           "base": "WT23A502",
@@ -485,7 +487,8 @@
             "PLUS",
             "PETITE"
           ],
-          "btCount": 3
+          "btCount": 3,
+          "sp": "Sandy/Amy"
         },
         {
           "base": "WT41A506",
@@ -494,7 +497,8 @@
             "PLUS",
             "PETITE"
           ],
-          "btCount": 3
+          "btCount": 3,
+          "sp": "Michelle"
         },
         {
           "base": "WT24A501",
@@ -503,7 +507,8 @@
             "PLUS",
             "PETITE"
           ],
-          "btCount": 3
+          "btCount": 3,
+          "sp": "Michelle"
         },
         {
           "base": "WT24A400",
@@ -512,7 +517,8 @@
             "PLUS",
             "PETITE"
           ],
-          "btCount": 3
+          "btCount": 3,
+          "sp": "Sandy/Amy"
         },
         {
           "base": "WT24A301",
@@ -520,7 +526,8 @@
             "REG",
             "PLUS"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Finn/Monica"
         },
         {
           "base": "WT31A302",
@@ -528,7 +535,8 @@
             "REG",
             "PLUS"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Finn/Monica"
         },
         {
           "base": "WT23A501",
@@ -536,7 +544,14 @@
             "REG",
             "PLUS"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Sandy/Amy"
+        },
+        {
+          "base": "WT6SA312",
+          "bt": [],
+          "btCount": 0,
+          "sp": "Finn/Rosa"
         },
         {
           "base": "MX5FJ425",
@@ -544,7 +559,8 @@
             "REG",
             "B&T"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Cathy"
         },
         {
           "base": "MX43A401",
@@ -552,7 +568,8 @@
             "REG",
             "PLUS"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Anita"
         },
         {
           "base": "MX51A206",
@@ -560,7 +577,8 @@
             "REG",
             "PLUS"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Anita"
         },
         {
           "base": "MX6FJ410",
@@ -568,28 +586,32 @@
             "REG",
             "PLUS"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Anita"
         },
         {
           "base": "MX6FJ411",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Anita"
         },
         {
           "base": "MX43A409",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Anita"
         },
         {
           "base": "MX6FJ404",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Cathy"
         },
         {
           "base": "MX43A413",
@@ -597,28 +619,40 @@
             "REG",
             "PLUS"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Anita"
+        },
+        {
+          "base": "MX7SX307",
+          "bt": [
+            "REG"
+          ],
+          "btCount": 1,
+          "sp": "Anita"
         },
         {
           "base": "MX7SJ300",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Anita"
         },
         {
           "base": "MX6SK016",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Cathy"
         },
         {
           "base": "MX6HK000",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Anita"
         },
         {
           "base": "MX6HK001",
@@ -626,7 +660,8 @@
             "REG",
             "B&T"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Michelle"
         },
         {
           "base": "MX6SK009",
@@ -634,28 +669,32 @@
             "REG",
             "B&T"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Amy"
         },
         {
           "base": "MX6SK104",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Michelle"
         },
         {
           "base": "MX6SJ303",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Michelle"
         },
         {
           "base": "MX7SK014",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Michelle"
         },
         {
           "base": "WX6SA505",
@@ -663,28 +702,32 @@
             "REG",
             "PETITE"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Cathy"
         },
         {
           "base": "WX7SA402",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Kara"
         },
         {
           "base": "WX7SA525",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Kara"
         },
         {
           "base": "WX7SA206",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Amy"
         },
         {
           "base": "WX6UA100",
@@ -693,7 +736,8 @@
             "PETITE",
             "PLUS"
           ],
-          "btCount": 3
+          "btCount": 3,
+          "sp": "Cathy"
         },
         {
           "base": "WX5FA512",
@@ -701,7 +745,8 @@
             "REG",
             "PLUS"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Monica"
         },
         {
           "base": "WX7SA124",
@@ -710,7 +755,8 @@
             "PLUS",
             "PETITE"
           ],
-          "btCount": 3
+          "btCount": 3,
+          "sp": "Finn/Rosa"
         },
         {
           "base": "WX7SA312",
@@ -719,7 +765,8 @@
             "PLUS",
             "PETITE"
           ],
-          "btCount": 3
+          "btCount": 3,
+          "sp": "Finn/Rosa"
         },
         {
           "base": "WX7SA510",
@@ -728,7 +775,8 @@
             "PLUS",
             "PETITE"
           ],
-          "btCount": 3
+          "btCount": 3,
+          "sp": "Finn/Rosa"
         },
         {
           "base": "WX7SA200",
@@ -737,7 +785,22 @@
             "PLUS",
             "PETITE"
           ],
-          "btCount": 3
+          "btCount": 3,
+          "sp": "Finn/Rosa"
+        },
+        {
+          "base": "WX6HV302",
+          "bt": [
+            "REG"
+          ],
+          "btCount": 1,
+          "sp": "Monica"
+        },
+        {
+          "base": "WX6HV506",
+          "bt": [],
+          "btCount": 0,
+          "sp": "Monica"
         },
         {
           "base": "MS6SK325",
@@ -745,28 +808,40 @@
             "REG",
             "B&T"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Michelle"
         },
         {
           "base": "MS7SK107",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Amy"
         },
         {
           "base": "MS7SK108",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Amy"
         },
         {
           "base": "MS7SK106",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "Angel"
+        },
+        {
+          "base": "MA7SK305",
+          "bt": [
+            "REG"
+          ],
+          "btCount": 1,
+          "sp": "Angel"
         },
         {
           "base": "JG6HA030",
@@ -774,14 +849,48 @@
             "REG",
             "PLUS"
           ],
-          "btCount": 2
+          "btCount": 2,
+          "sp": "Kara"
+        },
+        {
+          "base": "ZC7SP018",
+          "bt": [
+            "REG",
+            "PETITE",
+            "PLUS"
+          ],
+          "btCount": 3,
+          "sp": "Kara"
+        },
+        {
+          "base": "ZC7SP017",
+          "bt": [
+            "REG",
+            "PETITE",
+            "PLUS"
+          ],
+          "btCount": 3,
+          "sp": "Kara"
+        },
+        {
+          "base": "ZC7SR000",
+          "bt": [],
+          "btCount": 0,
+          "sp": "Kara"
+        },
+        {
+          "base": "ZC7SG000",
+          "bt": [],
+          "btCount": 0,
+          "sp": ""
         },
         {
           "base": "ET33A401",
           "bt": [
             "REG"
           ],
-          "btCount": 1
+          "btCount": 1,
+          "sp": "AMY"
         }
       ],
       "progress": {
@@ -979,6 +1088,51 @@
           "note": ""
         },
         "ET33A401": {
+          "ordered": false,
+          "done": false,
+          "note": ""
+        },
+        "WT6SA312": {
+          "ordered": false,
+          "done": false,
+          "note": ""
+        },
+        "MX7SX307": {
+          "ordered": false,
+          "done": false,
+          "note": ""
+        },
+        "WX6HV302": {
+          "ordered": false,
+          "done": false,
+          "note": ""
+        },
+        "WX6HV506": {
+          "ordered": false,
+          "done": false,
+          "note": ""
+        },
+        "MA7SK305": {
+          "ordered": false,
+          "done": false,
+          "note": ""
+        },
+        "ZC7SP018": {
+          "ordered": false,
+          "done": false,
+          "note": ""
+        },
+        "ZC7SP017": {
+          "ordered": false,
+          "done": false,
+          "note": ""
+        },
+        "ZC7SR000": {
+          "ordered": false,
+          "done": false,
+          "note": ""
+        },
+        "ZC7SG000": {
           "ordered": false,
           "done": false,
           "note": ""
