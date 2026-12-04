@@ -233,6 +233,7 @@ tr.p-done:hover td{background:var(--blue-bg)}
   <h1>3D Final Sample 工具<span>比對 & 進度管理</span></h1>
   <div class="hist-badge" id="hist-badge">歷史：FA25 / SP26 / SU26 · 54 款</div>
   <div id="sync-status" class="sync-status" style="display:none"></div>
+  <div style="font-size:11px;color:var(--text3);margin-left:auto;white-space:nowrap" title="確認網頁是否為最新版">版本 12/04-d</div>
   <button class="btn-gear" onclick="showSettings()" title="設定 / GitHub 同步">⚙</button>
 </header>
 <!-- Settings Modal -->
@@ -483,11 +484,12 @@ function baseStyle(s){return String(s||'').trim().split('\n')[0].replace(/\+PO.*
 function isValidStyleNum(s){return /^[A-Z]{2,}\d/i.test(s.trim())}
 function parseBTTypes(val){
   if(!val) return [];
-  // 先保護 B&T / BIG & TALL，再以 & 或其他分隔符切割，最後還原
+  // 統一全形＆等符號 → 先保護 B&T / BIG & TALL → 以 & 、 , / + ; AND 換行切割 → 還原
   const src = String(val)
-    .replace(/BIG\s*&\s*TALL/gi, '__BIGT__')
-    .replace(/B\s*&\s*T/gi, '__BT__');
-  return src.split(/[\n+,\/\\]|\s*&\s*/)
+    .replace(/＆/g, '&').replace(/&amp;/gi, '&')
+    .replace(/BIG\s*(&|AND)\s*TALL/gi, '__BIGT__')
+    .replace(/\bB\s*&\s*T\b/gi, '__BT__');
+  return src.split(/[\n+,\/\\、;；]|\s*&\s*|\s+AND\s+/i)
     .map(s => s.replace(/__BIGT__/g,'B&T').replace(/__BT__/g,'B&T').trim().toUpperCase())
     .filter(s => s.length > 0);
 }
@@ -649,7 +651,8 @@ function switchCompSession(name){
   selectedStyles.clear();
   s.selectedStyles.forEach(x => selectedStyles.add(x));
   Object.keys(selectedBTs).forEach(k => delete selectedBTs[k]);
-  Object.entries(s.selectedBTs).forEach(([k,v]) => selectedBTs[k] = new Set(v));
+  // 已選 BT 也要拆開，否則 "REG & PLUS" 會對不上拆開後的 REG / PLUS
+  Object.entries(s.selectedBTs).forEach(([k,v]) => selectedBTs[k] = new Set(normalizeBTArray((v||[]).flatMap(parseBTTypes))));
   // 重新以修正後的 btCount 加總（舊 session 可能低估了拆開後的數量）
   totalBT = results.reduce((s,r)=>s+r.btCount,0);
   coveredBT = results.reduce((sum,r) => sum + r.coveredTypes.length, 0);
@@ -694,16 +697,61 @@ function deleteCompSession(name){
 }
 
 // 選款變動後同步至進度追蹤
+// 由目前比對頁的選款產生進度款式（BT 一律拆開；保留進度頁已有的業務名字）
+function buildStylesFromSelection(seasonName){
+  const prev = allSeasons[seasonName]?.styles || [];
+  return results.filter(r => selectedStyles.has(r.base)).map(r => {
+    const sel = selectedBTs[r.base];
+    let bt = sel && sel.size ? [...sel]
+      : (r.btTypesKnown ? r.btTypes : (r.histBT.length ? r.histBT : ['REG']));
+    bt = [...new Set(normalizeBTArray(bt.flatMap(parseBTTypes)))];
+    const o = {base: r.base, bt, btCount: bt.length || r.btCount};
+    const old = prev.find(p => p.base === r.base);
+    if(old?.sp) o.sp = old.sp;
+    return o;
+  });
+}
+
+// 一次性修復：以比對 session 的選款為準，校正進度頁款式（修 SP27 被誤蓋成 48 款）
+function reconcileSeasonsFromComp(){
+  let changed = false;
+  Object.entries(compSessions).forEach(([name, cs]) => {
+    const season = allSeasons[name];
+    if(!season || season.reconciledV1 || !(cs.selectedStyles||[]).length) return;
+    const raw = Object.fromEntries((cs.rawStyles||[]).map(r => [r.base, r]));
+    const prev = season.styles || [];
+    const styles = cs.selectedStyles.map(base => {
+      const r = raw[base] || {};
+      const selArr = cs.selectedBTs?.[base] || [];
+      let bt = (selArr.length ? selArr : (r.btTypes||[])).flatMap(parseBTTypes);
+      if(!bt.length){ const h = historyMap[base]; bt = h?.bt?.length ? [...h.bt] : ['REG']; }
+      bt = [...new Set(normalizeBTArray(bt))];
+      const o = {base, bt, btCount: bt.length};
+      const old = prev.find(p => p.base === base);
+      if(old?.sp) o.sp = old.sp;
+      return o;
+    });
+    season.styles = styles;
+    const fullBT = (cs.rawStyles||[]).reduce((sum, r) => {
+      const t = (r.btTypes||[]).flatMap(parseBTTypes);
+      return sum + (t.length || r.btCount || 1);
+    }, 0);
+    if(fullBT) season.totalBT = fullBT;
+    if(!season.progress) season.progress = {};
+    styles.forEach(s => {
+      if(!season.progress[s.base]) season.progress[s.base] = {ordered:false, done:false, note:'', excludedBT:[]};
+    });
+    season.reconciledV1 = true;
+    changed = true;
+  });
+  if(changed) saveAllSeasons();
+  return changed;
+}
+
 function syncSelectionsToProgress(seasonName){
   if(!seasonName) return;
   const selRows = results.filter(r => selectedStyles.has(r.base));
-  const styles = selRows.map(r => {
-    const sel = selectedBTs[r.base];
-    const bt = r.btTypesKnown
-      ? [...(sel || new Set(r.btTypes))]
-      : (r.histBT.length ? r.histBT : ['REG']);
-    return {base: r.base, bt, btCount: sel?.size || r.btCount};
-  });
+  const styles = buildStylesFromSelection(seasonName);
   if(!allSeasons[seasonName]){
     allSeasons[seasonName] = {name:seasonName, totalBT, styles:[], progress:{}};
   }
@@ -791,7 +839,12 @@ function loadAllSeasons(){
   if(!allSeasons['FA26']){
     allSeasons['FA26']={name:'FA26',totalBT:115,styles:FA26_PLAN,progress:{}};
   } else {
-    allSeasons['FA26'].styles=FA26_PLAN;
+    // 款式以 FA26_PLAN 為準，但保留使用者在進度頁填的業務名字
+    const prevFA=allSeasons['FA26'].styles||[];
+    allSeasons['FA26'].styles=FA26_PLAN.map(p=>{
+      const o=prevFA.find(e=>e.base===p.base);
+      return o?.sp?{...p,sp:o.sp}:{...p};
+    });
     allSeasons['FA26'].totalBT=115;
   }
   // ── Migration：重新解析舊版 bt 陣列（如 ["REG & PLUS"] → ["REG","PLUS"]）
@@ -956,6 +1009,7 @@ function renderSeasonContent(){
         <div class="bar-c" style="width:${ordW}%;background:var(--blue-mid);opacity:.7"></div>
         <div class="bar-c" style="width:${target50gap}%;background:var(--navy);opacity:.3"></div>
       </div>
+      <div style="font-size:12px;color:var(--text2);margin-top:.45rem">Body Type：已完成 <strong>${doneBT}</strong> · 已進單 <strong>${ordBT}</strong> · 本表計畫製作 <strong>${totalPlanBT}</strong> · 全季總數 <strong>${season.totalBT||'—'}</strong>（達成率 = 已完成 ÷ 全季總數）</div>
     </div>
     <div class="filter-row">
       <button class="pfbtn pf-active" id="pf-all" onclick="setPFilter('all')">全部（${totalStyles}）</button>
@@ -1100,18 +1154,40 @@ function onSpChange(base,val){
   saveAllSeasons();
 }
 
+const PF_LABEL={all:'全部',pending:'待進單',ordered:'已進單',done:'已完成'};
+function progressStatus(st){return st.done?'已完成':st.ordered?'已進單':'待進單';}
+// 依款式清單建立進度 Excel（待進單版本依業務排序、省略勾選欄）
+function buildProgressWorkbook(items,filterKey){
+  const season=allSeasons[currentSeasonKey];
+  const rowOf=s=>{
+    const st=season.progress[s.base]||{};
+    const excl=new Set(st.excludedBT||[]);
+    const activeBT=s.bt.filter(b=>!excl.has(b));
+    return {s,st,activeBT};
+  };
+  let data;
+  if(filterKey==='pending'){
+    // 依業務排序，未指定業務的放最後
+    const rows=items.map(rowOf).sort((a,b)=>(!a.s.sp)-(!b.s.sp)||(a.s.sp||'').localeCompare(b.s.sp||'')||a.s.base.localeCompare(b.s.base));
+    data=[['業務','款號','Body Type 種類','Body Type 數量','備註'],
+      ...rows.map(({s,st,activeBT})=>[s.sp||'（未指定）',s.base,activeBT.join(' + '),activeBT.length,st.note||''])];
+  } else {
+    data=[['款號','業務','Body Type 種類','Body Type 數量','狀態','已進單','已完成','備註'],
+      ...items.map(rowOf).map(({s,st,activeBT})=>[s.base,s.sp||'',activeBT.join(' + '),activeBT.length,progressStatus(st),st.ordered||st.done?'V':'',st.done?'V':'',st.note||''])];
+  }
+  const ws=XLSX.utils.aoa_to_sheet(data);
+  ws['!cols']=filterKey==='pending'?[{wch:14},{wch:16},{wch:24},{wch:8},{wch:24}]:[{wch:16},{wch:14},{wch:24},{wch:8},{wch:8},{wch:8},{wch:8},{wch:24}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,(currentSeasonKey+PF_LABEL[filterKey]).slice(0,31));
+  return wb;
+}
 function exportProgress(){
   const season=allSeasons[currentSeasonKey];if(!season)return;
-  const data=[['款號','業務','Body Type 種類','Body Type 數量','已進單','已完成','備註'],
-    ...season.styles.map(s=>{
-      const st=season.progress[s.base]||{};
-      const excl=new Set(st.excludedBT||[]);
-      const activeBT=s.bt.filter(b=>!excl.has(b));
-      return[s.base, s.sp||'', activeBT.join(' + '), activeBT.length, st.ordered?'V':'', st.done?'V':'', st.note||''];
-    })];
-  const ws=XLSX.utils.aoa_to_sheet(data);ws['!cols']=[{wch:16},{wch:14},{wch:24},{wch:8},{wch:8},{wch:8},{wch:24}];
-  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,currentSeasonKey+'進度');
-  XLSX.writeFile(wb,`3D_${currentSeasonKey}_進度.xlsx`);
+  const items=getPFiltered();
+  if(!items.length){showToast('目前篩選沒有款式可匯出');return;}
+  const label=PF_LABEL[pCurrentFilter]||'全部';
+  XLSX.writeFile(buildProgressWorkbook(items,pCurrentFilter),`3D_${currentSeasonKey}_進度_${label}.xlsx`);
+  showToast(`已匯出「${label}」${items.length} 款`,'teal-t');
 }
 
 // ══ 新增季別 ═══════════════════════════════════════════
@@ -1341,11 +1417,8 @@ function confirmCreateSeason(){
   const inputBT=parseInt(document.getElementById('modal-total-bt').value);
   const useTotalBT=(!isNaN(inputBT)&&inputBT>0)?inputBT:totalBT;
 
-  // Build styles from selected comparison results (using per-BT selection)
-  const styles=results.filter(r=>selectedStyles.has(r.base)).map(r=>{
-    const selBTArr=selectedBTs[r.base]?[...selectedBTs[r.base]]:(r.btTypesKnown?r.btTypes:(r.histBT.length?r.histBT:['REG']));
-    return{base:r.base,bt:selBTArr,btCount:selBTArr.length||r.btCount};
-  });
+  // Build styles from selected comparison results (BT 拆開、保留業務名字)
+  const styles=buildStylesFromSelection(name);
 
   // 更新已有季別時保留進度資料，全新季別才清空
   const existingProgress=isUpdate?(allSeasons[name].progress||{}):{};
@@ -1578,6 +1651,10 @@ let ghSyncTimer=null, ghSyncing=false;
   rebuildHistoryFromSeasons();
   loadCompSessions();
   renderCompTabs();
+  if(reconcileSeasonsFromComp()){
+    try{ renderSeasonTabs(); renderSeasonContent(); }catch(e){}
+    showToast('已依比對選款校正進度頁款式','teal-t');
+  }
 })();
 
 // ══ GitHub 共享同步 — 函數 ══════════════════════════════════
@@ -1622,30 +1699,54 @@ function ghScheduleSync(){
 }
 
 // ══ Email 催單 ════════════════════════════════════════════
+function b64utf8(str){return btoa(unescape(encodeURIComponent(str)));}
+function wrap76(b64){return b64.replace(/.{1,76}/g,'$&\r\n').trimEnd();}
+function mimeWord(str){return `=?UTF-8?B?${b64utf8(str)}?=`;}
+function downloadBlob(blob,name){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
+}
 function emailReminder(){
   const season=allSeasons[currentSeasonKey];
   if(!season) return;
   const pending=season.styles.filter(s=>!season.progress[s.base]?.ordered&&!season.progress[s.base]?.done);
   if(!pending.length){ showToast('目前沒有待進單款式','teal-t'); return; }
-  const groups={};const noSP=[];
-  pending.forEach(s=>{
-    const sp=(s.sp||'').trim();
-    if(!sp){ noSP.push(s); return; }
-    if(!groups[sp]) groups[sp]=[];
-    groups[sp].push(s);
-  });
-  const sections=[];
-  Object.entries(groups).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([sp,items])=>{
-    const styleList=items.map(s=>s.base).join('\n');
-    sections.push(`Hi ${sp},\n以下為${currentSeasonKey} 3D final sample尚未進單款式，再請幫忙安排進單~謝謝！\n\n${styleList}`);
-  });
-  if(noSP.length){
-    const styleList=noSP.map(s=>s.base).join('\n');
-    sections.push(`Hi（業務未指定），\n以下為${currentSeasonKey} 3D final sample尚未進單款式，再請幫忙安排進單~謝謝！\n\n${styleList}`);
-  }
-  const subject=encodeURIComponent(`[${currentSeasonKey}] 3D Final Sample 催單通知`);
-  const body=encodeURIComponent(sections.join('\n\n----------\n\n'));
-  window.location.href=`mailto:?subject=${subject}&body=${body}`;
+  const key=currentSeasonKey;
+  const fileName=`3D_${key}_待進單.xlsx`;
+  const wb=buildProgressWorkbook(pending,'pending');
+  // 1) 下載待進單 Excel
+  XLSX.writeFile(wb,fileName);
+  // 2) 產生已夾帶 Excel 的 Outlook 草稿（.eml，X-Unsent 讓 Outlook 以「新郵件」開啟）
+  const xlsxB64=XLSX.write(wb,{type:'base64',bookType:'xlsx'});
+  const subject=`[${key}] 3D Final Sample 催單通知`;
+  const body=`Hi 業務們，\r\n\r\n附檔為本季${key} final sample尚未進單的款式，請再幫忙安排進單~謝謝!\r\n`;
+  const bd='----=_koh3d_'+Date.now();
+  const eml=[
+    'X-Unsent: 1',
+    'To: ',
+    `Subject: ${mimeWord(subject)}`,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/mixed; boundary="${bd}"`,
+    '',
+    `--${bd}`,
+    'Content-Type: text/plain; charset="UTF-8"',
+    'Content-Transfer-Encoding: base64',
+    '',
+    wrap76(b64utf8(body)),
+    '',
+    `--${bd}`,
+    `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet; name="${mimeWord(fileName)}"`,
+    'Content-Transfer-Encoding: base64',
+    `Content-Disposition: attachment; filename="${mimeWord(fileName)}"`,
+    '',
+    wrap76(xlsxB64),
+    '',
+    `--${bd}--`,
+    ''
+  ].join('\r\n');
+  setTimeout(()=>downloadBlob(new Blob([eml],{type:'message/rfc822'}),`${key}_催單通知.eml`),400);
+  showToast(`已匯出待進單 ${pending.length} 款，請點開下載的「${key}_催單通知.eml」→ Outlook 會開新郵件並已夾帶 Excel`,'teal-t');
 }
 
 // ══ 設定 Modal ════════════════════════════════════════════
