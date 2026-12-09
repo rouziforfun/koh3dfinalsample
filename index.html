@@ -30,7 +30,7 @@ main{max-width:1500px;margin:0 auto;padding:1.75rem 2.5rem 5rem}
 .sync-status{font-size:11px;padding:3px 10px;border-radius:12px;border:.5px solid var(--border2);background:var(--surface2);color:var(--text3);white-space:nowrap;transition:all .3s}
 .sync-ok{background:#e8f5e9;color:#2e7d32;border-color:#a5d6a7}
 .sync-syncing{background:var(--blue-bg);color:var(--blue);border-color:var(--blue)}
-.sync-err{background:#fce4e4;color:#c0392b;border-color:#f1948a}
+.sync-err{cursor:pointer;background:#fce4e4;color:#c0392b;border-color:#f1948a}
 .sync-pending{background:var(--navy-bg);color:var(--navy);border-color:var(--navy)}
 .sync-warn{background:#fff8e1;color:#e65100;border-color:#ffcc80}
 .btn-gear{background:none;border:.5px solid var(--border2);border-radius:7px;width:30px;height:30px;cursor:pointer;font-size:15px;display:flex;align-items:center;justify-content:center;color:var(--text2);flex-shrink:0;transition:background .15s}
@@ -232,8 +232,8 @@ tr.p-done:hover td{background:var(--blue-bg)}
   <div class="dot"></div>
   <h1>3D Final Sample 工具<span>比對 & 進度管理</span></h1>
   <div class="hist-badge" id="hist-badge">歷史：FA25 / SP26 / SU26 · 54 款</div>
-  <div id="sync-status" class="sync-status" style="display:none"></div>
-  <div style="font-size:11px;color:var(--text3);margin-left:auto;white-space:nowrap" title="確認網頁是否為最新版">版本 12/04-d</div>
+  <div id="sync-status" class="sync-status" style="display:none" onclick="onSyncStatusClick()"></div>
+  <div style="font-size:11px;color:var(--text3);margin-left:auto;white-space:nowrap" title="確認網頁是否為最新版">版本 12/08-a</div>
   <button class="btn-gear" onclick="showSettings()" title="設定 / GitHub 同步">⚙</button>
 </header>
 <!-- Settings Modal -->
@@ -1635,7 +1635,11 @@ let ghSyncTimer=null, ghSyncing=false;
   if(statusEl) statusEl.style.display = '';
   setSyncStatus('載入中…','syncing');
   const ghData = await ghLoad();
-  if(ghData && ghData.v === 1){
+  const dirty = hasUnsynced();
+  if(ghData && ghData.v === 1 && dirty){
+    // 本機有尚未成功同步的修改 → 保留本機，不用 GitHub 舊資料覆蓋
+    setSyncStatus('保留本機未同步的修改…','pending');
+  } else if(ghData && ghData.v === 1){
     try{
       if(ghData.seasons) localStorage.setItem(STORAGE_KEY, JSON.stringify(ghData.seasons));
       if(ghData.histOverrides) localStorage.setItem(HIST_OVR_KEY, JSON.stringify(ghData.histOverrides));
@@ -1655,19 +1659,47 @@ let ghSyncTimer=null, ghSyncing=false;
     try{ renderSeasonTabs(); renderSeasonContent(); }catch(e){}
     showToast('已依比對選款校正進度頁款式','teal-t');
   }
+  if(dirty && ghPAT) ghSave();   // 把之前沒同步上去的修改補傳
 })();
 
 // ══ GitHub 共享同步 — 函數 ══════════════════════════════════
+const GH_DIRTY_KEY='koh3d_unsynced';
+function markUnsynced(){ try{ localStorage.setItem(GH_DIRTY_KEY,new Date().toISOString()); }catch(e){} }
+function clearUnsynced(){ try{ localStorage.removeItem(GH_DIRTY_KEY); }catch(e){} }
+function hasUnsynced(){ try{ return !!localStorage.getItem(GH_DIRTY_KEY); }catch(e){ return false; } }
+let ghLastError='';
+function ghReason(status){
+  if(status===401) return ['Token 失效','Token 無效或已被撤銷。GitHub 會自動撤銷出現在公開 repo 檔案裡的 Token，通常也會寄 email 通知。'];
+  if(status===403) return ['沒有權限','Token 沒有這個 repo 的寫入權限，或 GitHub 暫時限制存取。'];
+  if(status===404) return ['找不到 repo','找不到資料檔，或 Token 沒有這個 repo 的存取權限。'];
+  if(status===409||status===422) return ['版本衝突','資料版本衝突（可能剛好有人同時存檔），點一下重試即可。'];
+  if(status===0) return ['連不到 GitHub','連不到 GitHub，可能是網路或公司防火牆擋住。'];
+  return [`錯誤 ${status}`,`GitHub 回傳錯誤 ${status}。`];
+}
 function setSyncStatus(msg, type=''){
   const el=document.getElementById('sync-status');
   if(!el) return;
   el.textContent=msg;
   el.className='sync-status'+(type?' sync-'+type:'');
+  el.title=type==='err'?ghLastError+'\n\n點一下重試':'';
   el.style.display=msg?'':'none';
+}
+function onSyncStatusClick(){
+  const el=document.getElementById('sync-status');
+  if(!el||!el.classList.contains('sync-err')) return;
+  alert('同步失敗原因：\n\n'+ghLastError+'\n\n你的修改仍保存在這台電腦的瀏覽器裡，修好後會自動補傳。\n按「確定」立即重試。');
+  ghSave();
 }
 async function ghLoad(){
   try{ const r=await fetch(GH_RAW+'?t='+Date.now()); if(!r.ok) return null; return await r.json(); }
   catch(e){ return null; }
+}
+function ghFail(status, ghMsg){
+  const [short,long]=ghReason(status);
+  ghLastError=long+(ghMsg?`\n（GitHub 訊息：${ghMsg}）`:'')+(status?`\nHTTP ${status}`:'');
+  console.warn('[koh3d sync]',status,ghMsg);
+  setSyncStatus(`同步失敗：${short} ✗`,'err');
+  return false;
 }
 async function ghSave(){
   if(!ghPAT){ setSyncStatus('未設定 Token，僅本地儲存','warn'); return false; }
@@ -1676,22 +1708,26 @@ async function ghSave(){
   try{
     const data={v:1,ts:new Date().toISOString(),seasons:allSeasons,histOverrides};
     const content=btoa(unescape(encodeURIComponent(JSON.stringify(data,null,2))));
-    // GET current SHA
+    const hdr={'Accept':'application/vnd.github.v3+json','Authorization':`token ${ghPAT}`};
+    // 取得目前檔案 SHA
     let sha=null;
     try{
-      const hdr={'Accept':'application/vnd.github.v3+json','Authorization':`token ${ghPAT}`};
-      const sr=await fetch(GH_API,{headers:hdr});
+      const sr=await fetch(GH_API+'?t='+Date.now(),{headers:hdr,cache:'no-store'});
       if(sr.ok){ const sj=await sr.json(); sha=sj.sha||null; }
-    }catch(e){}
+      else if(sr.status!==404){ let m=''; try{m=(await sr.json()).message||'';}catch(e){} return ghFail(sr.status,m); }
+    }catch(e){ return ghFail(0,e.message); }
     const body={message:`Update progress ${new Date().toISOString().slice(0,16)}`,content,branch:'main'};
     if(sha) body.sha=sha;
-    const r=await fetch(GH_API,{method:'PUT',headers:{'Authorization':`token ${ghPAT}`,'Content-Type':'application/json','Accept':'application/vnd.github.v3+json'},body:JSON.stringify(body)});
-    if(r.ok){ setSyncStatus('已同步 ✓','ok'); setTimeout(()=>setSyncStatus('',''),5000); return true; }
-    else{ setSyncStatus('同步失敗 ✗','err'); return false; }
-  }catch(e){ setSyncStatus('同步失敗 ✗','err'); return false; }
-  finally{ ghSyncing=false; }
+    let r;
+    try{ r=await fetch(GH_API,{method:'PUT',headers:{...hdr,'Content-Type':'application/json'},body:JSON.stringify(body)}); }
+    catch(e){ return ghFail(0,e.message); }
+    if(r.ok){ clearUnsynced(); ghLastError=''; setSyncStatus('已同步 ✓','ok'); setTimeout(()=>setSyncStatus('',''),5000); return true; }
+    let m=''; try{ m=(await r.json()).message||''; }catch(e){}
+    return ghFail(r.status,m);
+  }finally{ ghSyncing=false; }
 }
 function ghScheduleSync(){
+  markUnsynced();
   if(!ghPAT) return;
   if(ghSyncTimer) clearTimeout(ghSyncTimer);
   setSyncStatus('未儲存…','pending');
@@ -1699,54 +1735,19 @@ function ghScheduleSync(){
 }
 
 // ══ Email 催單 ════════════════════════════════════════════
-function b64utf8(str){return btoa(unescape(encodeURIComponent(str)));}
-function wrap76(b64){return b64.replace(/.{1,76}/g,'$&\r\n').trimEnd();}
-function mimeWord(str){return `=?UTF-8?B?${b64utf8(str)}?=`;}
-function downloadBlob(blob,name){
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
-  document.body.appendChild(a);a.click();
-  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},2000);
-}
 function emailReminder(){
   const season=allSeasons[currentSeasonKey];
   if(!season) return;
   const pending=season.styles.filter(s=>!season.progress[s.base]?.ordered&&!season.progress[s.base]?.done);
   if(!pending.length){ showToast('目前沒有待進單款式','teal-t'); return; }
   const key=currentSeasonKey;
-  const fileName=`3D_${key}_待進單.xlsx`;
-  const wb=buildProgressWorkbook(pending,'pending');
-  // 1) 下載待進單 Excel
-  XLSX.writeFile(wb,fileName);
-  // 2) 產生已夾帶 Excel 的 Outlook 草稿（.eml，X-Unsent 讓 Outlook 以「新郵件」開啟）
-  const xlsxB64=XLSX.write(wb,{type:'base64',bookType:'xlsx'});
-  const subject=`[${key}] 3D Final Sample 催單通知`;
-  const body=`Hi 業務們，\r\n\r\n附檔為本季${key} final sample尚未進單的款式，請再幫忙安排進單~謝謝!\r\n`;
-  const bd='----=_koh3d_'+Date.now();
-  const eml=[
-    'X-Unsent: 1',
-    'To: ',
-    `Subject: ${mimeWord(subject)}`,
-    'MIME-Version: 1.0',
-    `Content-Type: multipart/mixed; boundary="${bd}"`,
-    '',
-    `--${bd}`,
-    'Content-Type: text/plain; charset="UTF-8"',
-    'Content-Transfer-Encoding: base64',
-    '',
-    wrap76(b64utf8(body)),
-    '',
-    `--${bd}`,
-    `Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet; name="${mimeWord(fileName)}"`,
-    'Content-Transfer-Encoding: base64',
-    `Content-Disposition: attachment; filename="${mimeWord(fileName)}"`,
-    '',
-    wrap76(xlsxB64),
-    '',
-    `--${bd}--`,
-    ''
-  ].join('\r\n');
-  setTimeout(()=>downloadBlob(new Blob([eml],{type:'message/rfc822'}),`${key}_催單通知.eml`),400);
-  showToast(`已匯出待進單 ${pending.length} 款，請點開下載的「${key}_催單通知.eml」→ Outlook 會開新郵件並已夾帶 Excel`,'teal-t');
+  // 1) 下載待進單 Excel（含業務名字）
+  XLSX.writeFile(buildProgressWorkbook(pending,'pending'),`3D_${key}_待進單.xlsx`);
+  // 2) 開 Outlook 新郵件（mailto 無法夾帶附件，Excel 需手動拖進郵件）
+  const subject=encodeURIComponent(`[${key}] 3D Final Sample 催單通知`);
+  const body=encodeURIComponent(`Hi 業務們，\r\n\r\n附檔為本季${key} final sample尚未進單的款式，請再幫忙安排進單~謝謝!\r\n`);
+  setTimeout(()=>{ window.location.href=`mailto:?subject=${subject}&body=${body}`; },500);
+  showToast(`已下載「3D_${key}_待進單.xlsx」，請把它拖進新郵件當附件`,'teal-t');
 }
 
 // ══ 設定 Modal ════════════════════════════════════════════
@@ -1776,7 +1777,7 @@ async function forceSyncNow(){
   btn.disabled=true; btn.textContent='同步中…';
   const ok=await ghSave();
   btn.disabled=false; btn.textContent='立即同步至 GitHub';
-  showToast(ok?'同步成功 ✓':'同步失敗，請確認 Token 是否正確',ok?'teal-t':'red-t');
+  showToast(ok?'同步成功 ✓':'同步失敗：'+ghLastError.split('\n')[0],ok?'teal-t':'red-t');
 }
 document.addEventListener('click',e=>{
   if(e.target===document.getElementById('settings-modal')) closeSettings();
