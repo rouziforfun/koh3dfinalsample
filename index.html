@@ -233,7 +233,7 @@ tr.p-done:hover td{background:var(--blue-bg)}
   <h1>3D Final Sample 工具<span>比對 & 進度管理</span></h1>
   <div class="hist-badge" id="hist-badge">歷史：FA25 / SP26 / SU26 · 54 款</div>
   <div id="sync-status" class="sync-status" style="display:none" onclick="onSyncStatusClick()"></div>
-  <div style="font-size:11px;color:var(--text3);margin-left:auto;white-space:nowrap" title="確認網頁是否為最新版">版本 12/08-a</div>
+  <div style="font-size:11px;color:var(--text3);margin-left:auto;white-space:nowrap" title="確認網頁是否為最新版">版本 12/09-a</div>
   <button class="btn-gear" onclick="showSettings()" title="設定 / GitHub 同步">⚙</button>
 </header>
 <!-- Settings Modal -->
@@ -1626,7 +1626,7 @@ const GH_OWNER='rouziforfun', GH_REPO='koh3dfinalsample', GH_FILE='koh3d-data.js
 const GH_RAW=`https://raw.githubusercontent.com/${GH_OWNER}/${GH_REPO}/main/${GH_FILE}`;
 const GH_API=`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${GH_FILE}`;
 const GH_PAT_KEY='koh3d_gh_pat';
-const GH_SHARED_PAT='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';
+const GH_SHARED_PAT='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';
 let ghPAT=localStorage.getItem(GH_PAT_KEY)||GH_SHARED_PAT;
 let ghSyncTimer=null, ghSyncing=false;
 
@@ -1669,7 +1669,7 @@ function clearUnsynced(){ try{ localStorage.removeItem(GH_DIRTY_KEY); }catch(e){
 function hasUnsynced(){ try{ return !!localStorage.getItem(GH_DIRTY_KEY); }catch(e){ return false; } }
 let ghLastError='';
 function ghReason(status){
-  if(status===401) return ['Token 失效','Token 無效或已被撤銷。GitHub 會自動撤銷出現在公開 repo 檔案裡的 Token，通常也會寄 email 通知。'];
+  if(status===401) return ['Token 過期或失效','Token 已過期、無效或已被撤銷。請到 GitHub → Settings → Developer settings → Fine-grained tokens 重新產生（Regenerate）Token，並更新到網頁裡。'];
   if(status===403) return ['沒有權限','Token 沒有這個 repo 的寫入權限，或 GitHub 暫時限制存取。'];
   if(status===404) return ['找不到 repo','找不到資料檔，或 Token 沒有這個 repo 的存取權限。'];
   if(status===409||status===422) return ['版本衝突','資料版本衝突（可能剛好有人同時存檔），點一下重試即可。'];
@@ -1695,6 +1695,12 @@ async function ghLoad(){
   catch(e){ return null; }
 }
 function ghFail(status, ghMsg){
+  if(status===401 && ghPAT!==GH_SHARED_PAT){
+    try{ localStorage.removeItem(GH_PAT_KEY); }catch(e){}
+    ghPAT=GH_SHARED_PAT;
+    setTimeout(()=>ghSave(),300);
+    return false;
+  }
   const [short,long]=ghReason(status);
   ghLastError=long+(ghMsg?`\n（GitHub 訊息：${ghMsg}）`:'')+(status?`\nHTTP ${status}`:'');
   console.warn('[koh3d sync]',status,ghMsg);
